@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Chaos Crew Fotobox</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app" aria-live="polite">
+    <section id="startScreen" class="screen start-screen active" aria-label="Fotobox starten">
+      <button id="settingsButton" class="icon-button settings-button" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button>
+      <div class="start-art">
+        <img src="assets/chaos-crew.png" alt="Drei Frauen als weiße Linienzeichnung">
+      </div>
+      <div class="start-panel">
+        <h1>Chaos Crew</h1>
+        <button id="startButton" class="start-button" type="button">START</button>
+        <p>Einmal tippen – der Countdown beginnt sofort.</p>
+      </div>
+      <div id="startStatus" class="status-line">Bereit</div>
+    </section>
+
+    <section id="cameraScreen" class="screen camera-screen" aria-label="Kameravorschau">
+      <div id="cameraFrame" class="camera-frame portrait-frame">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <img id="cameraOverlay" class="camera-overlay" alt="Gewählter Fotorahmen">
+        <div id="countdown" class="countdown" aria-live="assertive"></div>
+        <div id="cameraHint" class="camera-hint">Kamera wird vorbereitet …</div>
+        <div id="flash" class="flash"></div>
+      </div>
+    </section>
+
+    <section id="resultScreen" class="screen result-screen" aria-label="Aufgenommenes Foto">
+      <div class="result-photo-wrap">
+        <img id="resultPhoto" alt="Aufgenommenes Fotobox-Foto">
+      </div>
+      <aside class="result-panel">
+        <div id="uploadState" class="upload-state">Foto gespeichert</div>
+        <div id="qrBlock" class="qr-block hidden">
+          <img id="qrImage" alt="QR-Code zum Herunterladen des Fotos">
+          <a id="photoLink" href="#" target="_blank" rel="noopener">Foto öffnen</a>
+        </div>
+        <div id="emailBlock" class="email-block hidden">
+          <label for="emailInput">E-Mail-Adresse</label>
+          <input id="emailInput" type="email" inputmode="email" autocomplete="email" placeholder="name@beispiel.de">
+          <button id="emailButton" class="secondary-button" type="button">Per E-Mail</button>
+        </div>
+        <div class="result-actions">
+          <button id="printButton" class="secondary-button hidden" type="button">Drucken</button>
+          <button id="shareButton" class="secondary-button" type="button">Teilen</button>
+          <button id="nextButton" class="primary-button" type="button">Weiter</button>
+        </div>
+        <div id="returnTimer" class="return-timer"></div>
+      </aside>
+    </section>
+  </main>
+
+  <dialog id="settingsDialog" class="settings-dialog">
+    <form method="dialog" id="settingsForm">
+      <div class="dialog-head">
+        <h2>Einstellungen</h2>
+        <button class="icon-button" value="cancel" aria-label="Schließen">×</button>
+      </div>
+
+      <section class="settings-section">
+        <h3>Ablauf</h3>
+        <label>Countdown
+          <select id="countdownSeconds">
+            <option value="3">3 Sekunden</option>
+            <option value="5">5 Sekunden</option>
+            <option value="10">10 Sekunden</option>
+          </select>
+        </label>
+        <label>Anzeigedauer des Fotos
+          <select id="resultSeconds">
+            <option value="5">5 Sekunden</option>
+            <option value="10">10 Sekunden</option>
+            <option value="20">20 Sekunden</option>
+            <option value="0">Bis „Weiter“ gedrückt wird</option>
+          </select>
+        </label>
+        <label class="check-row"><input id="beepEnabled" type="checkbox"> Akustischer Countdown</label>
+      </section>
+
+      <section class="settings-section">
+        <h3>Rahmen / PNG-Overlay</h3>
+        <label>Rahmen
+          <select id="overlayMode">
+            <option value="none">Kein Rahmen</option>
+            <option value="builtin">Chaos-Crew-Rahmen</option>
+            <option value="custom">Eigene PNG-Dateien</option>
+          </select>
+        </label>
+        <div id="customOverlayFields" class="custom-overlay-fields hidden">
+          <label>PNG für Hochformat (3:4)
+            <input id="overlayPortraitFile" type="file" accept="image/png">
+          </label>
+          <div id="overlayPortraitName" class="file-note">Noch keine Datei gewählt</div>
+          <label>PNG für Querformat (4:3)
+            <input id="overlayLandscapeFile" type="file" accept="image/png">
+          </label>
+          <div id="overlayLandscapeName" class="file-note">Noch keine Datei gewählt</div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Ausgabe nach dem Foto</h3>
+        <label class="check-row"><input id="qrEnabled" type="checkbox"> QR-Code anzeigen</label>
+        <label class="check-row"><input id="emailEnabled" type="checkbox"> E-Mail anbieten</label>
+        <label class="check-row"><input id="printEnabled" type="checkbox"> Drucken anbieten</label>
+        <label class="check-row"><input id="shareEnabled" type="checkbox"> Teilen anbieten</label>
+      </section>
+
+      <section class="settings-section">
+        <h3>Online-Upload und Warteschlange</h3>
+        <label class="check-row"><input id="uploadEnabled" type="checkbox"> Fotos zu Supabase hochladen</label>
+        <label>Supabase-Projekt-URL
+          <input id="supabaseUrl" type="url" placeholder="https://xxxxx.supabase.co">
+        </label>
+        <label>Supabase Publishable Key / älterer Anon Key
+          <input id="supabaseAnonKey" type="password" autocomplete="off" placeholder="eyJ…">
+        </label>
+        <label>Storage-Bucket
+          <input id="supabaseBucket" type="text" value="photobooth">
+        </label>
+        <div class="queue-row">
+          <span id="queueInfo">Warteschlange: 0</span>
+          <button id="retryUploadsButton" class="small-button" type="button">Jetzt erneut versuchen</button>
+        </div>
+      </section>
+
+      <details class="settings-section advanced-settings">
+        <summary>Erweiterte Anbindung</summary>
+        <p>Diese Felder sind für spätere Supabase-Edge-Functions gedacht.</p>
+        <label>E-Mail-Webhook-URL
+          <input id="emailWebhookUrl" type="url" placeholder="https://…/functions/v1/send-photo">
+        </label>
+        <label>Webhook-Token (optional)
+          <input id="emailWebhookToken" type="password" autocomplete="off">
+        </label>
+        <label class="check-row"><input id="backupEnabled" type="checkbox"> Google-Fotos-Backup über Webhook</label>
+        <label>Backup-Webhook-URL
+          <input id="backupWebhookUrl" type="url" placeholder="https://…/functions/v1/google-photos-backup">
+        </label>
+        <label>Backup-Token (optional)
+          <input id="backupWebhookToken" type="password" autocomplete="off">
+        </label>
+      </details>
+
+      <div id="settingsMessage" class="settings-message"></div>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary-button">Abbrechen</button>
+        <button id="saveSettingsButton" value="default" class="primary-button">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="printArea" aria-hidden="true"><img id="printImage" alt=""></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+CHAOS CREW FOTOBOX
+
+1. Den kompletten Ordner auf eine HTTPS-Adresse hochladen.
+2. Auf dem Samsung mit Chrome öffnen und Kamera erlauben.
+3. Über das Zahnrad Einstellungen auswählen.
+4. Ohne Supabase zuerst Kamera, Countdown, Rahmen und Drucken testen.
+5. Danach Supabase einrichten, damit QR-Code und Upload-Warteschlange online funktionieren.
+
+Eine genaue Beschreibung steht in README.md.

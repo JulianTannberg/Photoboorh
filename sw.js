@@ -1,10 +1,10 @@
-const CACHE = 'chaos-crew-fotobox-v4';
+const CACHE = 'chaos-crew-fotobox-v7';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=0.4',
-  './app.js?v=0.4',
-  './manifest.webmanifest?v=0.4',
+  './styles.css?v=0.7',
+  './app.js?v=0.7',
+  './manifest.webmanifest?v=0.7',
   './assets/chaos-crew.png',
   './assets/icon-192.png',
   './assets/icon-512.png',

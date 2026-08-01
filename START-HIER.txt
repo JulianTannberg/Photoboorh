@@ -1,9 +1,8 @@
-CHAOS CREW FOTOBOX
+CHAOS CREW FOTOBOX – VERSION 0.7
 
-1. Den kompletten Ordner auf eine HTTPS-Adresse hochladen.
-2. Auf dem Samsung mit Chrome öffnen und Kamera erlauben.
-3. Über das Zahnrad Einstellungen auswählen.
-4. Ohne Supabase zuerst Kamera, Countdown, Rahmen und Drucken testen.
-5. Danach Supabase einrichten, damit QR-Code und Upload-Warteschlange online funktionieren.
+1. Die vier Dateien aus dem Update in GitHub ersetzen.
+2. GitHub Pages kurz veröffentlichen lassen.
+3. Öffnen: https://juliantannberg.github.io/Photobooth/?v=0.7
+4. Einstellungen öffnen und pro Album Startbilder, Animation, Sprüche und Rahmen festlegen.
 
-Eine genaue Beschreibung steht in README.md.
+Die Canva-Vorlagen liegen im Ordner „Vorlagen“.

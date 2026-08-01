@@ -8,29 +8,50 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Chaos Crew Fotobox</title>
-  <link rel="manifest" href="manifest.webmanifest?v=0.4">
+  <link rel="manifest" href="manifest.webmanifest?v=0.7">
   <link rel="icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=0.4">
+  <link rel="stylesheet" href="styles.css?v=0.7">
 </head>
 <body>
   <main id="app" aria-live="polite">
     <section id="startScreen" class="screen start-screen active" aria-label="Fotobox starten">
       <button id="settingsButton" class="icon-button settings-button" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button>
-      <div class="start-art">
-        <img src="assets/chaos-crew.png" alt="Drei Frauen als weiße Linienzeichnung">
+      <div class="start-art" aria-hidden="true">
+        <img src="assets/chaos-crew.png" alt="">
+      </div>
+      <div id="attractLayer" class="attract-layer" aria-hidden="true">
+        <div id="attractBubble" class="attract-bubble">
+          <svg class="camera-icon" viewBox="0 0 120 90" aria-hidden="true">
+            <path d="M18 25h18l8-12h32l8 12h18c8 0 14 6 14 14v34c0 8-6 14-14 14H18C10 87 4 81 4 73V39c0-8 6-14 14-14Z"/>
+            <circle cx="60" cy="56" r="20"/><circle cx="60" cy="56" r="8"/>
+            <path d="M92 40h10"/>
+          </svg>
+          <span id="attractText">Mach ein Foto!</span>
+        </div>
+      </div>
+      <div class="start-brand">
+        <h1>Chaos Crew</h1>
+        <div id="activeSessionLabel" class="session-badge">Album: Allgemein</div>
       </div>
       <div class="start-panel">
-        <h1>Chaos Crew</h1>
         <button id="startButton" class="start-button" type="button">START</button>
-        <p>Einmal tippen – der Countdown beginnt sofort.</p>
+        <p id="startHintText">Einmal tippen – der Countdown beginnt sofort.</p>
+        <div id="startStatus" class="status-line">Bereit</div>
       </div>
-      <div id="startStatus" class="status-line">Bereit</div>
     </section>
 
     <section id="cameraScreen" class="screen camera-screen" aria-label="Kameravorschau">
       <div id="cameraFrame" class="camera-frame portrait-frame">
         <video id="cameraVideo" autoplay playsinline muted></video>
         <img id="cameraOverlay" class="camera-overlay" alt="Gewählter Fotorahmen">
+        <div id="posePrompt" class="pose-prompt hidden" aria-live="assertive">
+          <svg class="pose-camera-icon" viewBox="0 0 120 90" aria-hidden="true">
+            <path d="M18 25h18l8-12h32l8 12h18c8 0 14 6 14 14v34c0 8-6 14-14 14H18C10 87 4 81 4 73V39c0-8 6-14 14-14Z"/>
+            <circle cx="60" cy="56" r="20"/><circle cx="60" cy="56" r="8"/>
+            <path d="M92 40h10"/>
+          </svg>
+          <div id="posePromptText">Bitte lächeln!</div>
+        </div>
         <div id="countdown" class="countdown" aria-live="assertive"></div>
         <div id="cameraHint" class="camera-hint">Kamera wird vorbereitet …</div>
         <div id="flash" class="flash"></div>
@@ -71,12 +92,93 @@
   <dialog id="settingsDialog" class="settings-dialog">
     <form method="dialog" id="settingsForm">
       <div class="dialog-head">
-        <div><h2>Einstellungen</h2><div class="app-version">Version 0.4</div></div>
+        <div><h2>Einstellungen</h2><div class="app-version">Version 0.7</div></div>
         <button class="icon-button" value="cancel" aria-label="Schließen">×</button>
       </div>
 
+
       <section class="settings-section">
-        <h3>Ablauf</h3>
+        <h3>Album / Fotosession</h3>
+        <label>Aktives Album
+          <select id="sessionSelect"></select>
+        </label>
+        <div class="session-create-row">
+          <label>Neues Album anlegen
+            <input id="newSessionName" type="text" maxlength="80" autocomplete="off" placeholder="z. B. Sturmflut Festival 2026">
+          </label>
+          <button id="addSessionButton" class="small-button" type="button">Album anlegen</button>
+        </div>
+        <div class="session-create-row">
+          <label>Aktuelles Album umbenennen
+            <input id="sessionNameInput" type="text" maxlength="80" autocomplete="off">
+          </label>
+          <button id="renameSessionButton" class="small-button" type="button">Umbenennen</button>
+        </div>
+        <button id="deleteSessionButton" class="small-button danger-button" type="button">Aktuelles Album löschen</button>
+        <p class="settings-help">Fotos bleiben in ihrem ursprünglichen Supabase-Ordner. Beim Umbenennen bleibt deshalb auch der technische Ordnername unverändert.</p>
+      </section>
+
+      <section class="settings-section">
+        <h3>Startbild des aktiven Albums</h3>
+        <label>Darstellung
+          <select id="backgroundMode">
+            <option value="default">Standard „Chaos Crew“</option>
+            <option value="custom">Eigene Hintergrundbilder</option>
+          </select>
+        </label>
+        <label>Einpassung des Hintergrundbildes
+          <select id="backgroundFit">
+            <option value="cover">Bildschirm ausfüllen (kann leicht beschnitten werden)</option>
+            <option value="contain">Ganzes Bild zeigen (ggf. schwarze Ränder)</option>
+          </select>
+        </label>
+        <div id="customBackgroundFields" class="custom-background-fields hidden">
+          <label>Startbild Hochformat
+            <input id="backgroundPortraitFile" type="file" accept="image/png,image/jpeg,image/webp">
+          </label>
+          <div id="backgroundPortraitName" class="file-note">Noch keine Datei gewählt</div>
+          <label>Startbild Querformat
+            <input id="backgroundLandscapeFile" type="file" accept="image/png,image/jpeg,image/webp">
+          </label>
+          <div id="backgroundLandscapeName" class="file-note">Noch keine Datei gewählt</div>
+          <button id="clearBackgroundButton" class="small-button" type="button">Hintergrundbilder entfernen</button>
+        </div>
+        <label>Text auf dem Startknopf
+          <input id="startButtonTextInput" type="text" maxlength="24" placeholder="START">
+        </label>
+        <label>Hinweis unter dem Startknopf
+          <input id="startHintInput" type="text" maxlength="120" placeholder="Einmal tippen – der Countdown beginnt sofort.">
+        </label>
+        <label class="check-row"><input id="attractEnabled" type="checkbox"> Bewegter Anlockmodus auf dem Startbildschirm</label>
+        <label>Wechselnde Texte im Anlockmodus (eine Zeile pro Text)
+          <textarea id="attractPhrases" rows="4" maxlength="600"></textarea>
+        </label>
+        <p class="settings-help">Titel, Albumname und Logo kannst du direkt in dein Hintergrundbild einbauen. Der Startknopf und der Hinweis bleiben als echte Bedienelemente darüber.</p>
+      </section>
+
+      <section class="settings-section">
+        <h3>Animation vor dem Countdown</h3>
+        <label class="check-row"><input id="promptEnabled" type="checkbox"> Zufällige Kamera-Animation und Spruch anzeigen</label>
+        <label>Dauer der Animation
+          <select id="promptSeconds">
+            <option value="1.5">1,5 Sekunden</option>
+            <option value="2">2 Sekunden</option>
+            <option value="3">3 Sekunden</option>
+            <option value="5">5 Sekunden</option>
+          </select>
+        </label>
+        <label>Spruchauswahl (eine Zeile pro Spruch)
+          <textarea id="promptPhrases" rows="5" maxlength="800"></textarea>
+        </label>
+        <label class="check-row"><input id="speechEnabled" type="checkbox"> Spruch vom Gerät vorlesen lassen</label>
+        <label>Sprachlautstärke: <span id="speechVolumeValue">90 %</span>
+          <input id="speechVolume" type="range" min="0" max="100" step="5" value="90">
+        </label>
+        <p class="settings-help">Die Stimme stammt vom Gerät. Sie kann je nach Android-Version etwas anders klingen.</p>
+      </section>
+
+      <section class="settings-section">
+        <h3>Ablauf des aktiven Albums</h3>
         <label>Countdown
           <select id="countdownSeconds">
             <option value="3">3 Sekunden</option>
@@ -96,7 +198,7 @@
       </section>
 
       <section class="settings-section">
-        <h3>Rahmen / PNG-Overlay</h3>
+        <h3>Rahmen des aktiven Albums</h3>
         <label>Rahmen
           <select id="overlayMode">
             <option value="none">Kein Rahmen</option>
@@ -113,11 +215,12 @@
             <input id="overlayLandscapeFile" type="file" accept="image/png">
           </label>
           <div id="overlayLandscapeName" class="file-note">Noch keine Datei gewählt</div>
+          <button id="clearOverlayButton" class="small-button" type="button">Eigene Rahmen entfernen</button>
         </div>
       </section>
 
       <section class="settings-section">
-        <h3>Ausgabe nach dem Foto</h3>
+        <h3>Ausgabe des aktiven Albums</h3>
         <label class="check-row"><input id="qrEnabled" type="checkbox"> QR-Code anzeigen</label>
         <label class="check-row"><input id="emailEnabled" type="checkbox"> E-Mail anbieten</label>
         <label class="check-row"><input id="printEnabled" type="checkbox"> Drucken anbieten</label>
@@ -126,10 +229,14 @@
 
       <section class="settings-section">
         <h3>Fotobox-Modus und PIN</h3>
-        <p class="settings-help">Im Fotobox-Modus läuft die App im Vollbild. Das Zahnrad wird ausgeblendet. Zum Entsperren die unsichtbare Ecke links oben 3 Sekunden gedrückt halten oder dort fünfmal schnell tippen. Anschließend die PIN eingeben.</p>
+        <p class="settings-help">Im Fotobox-Modus läuft die App im Vollbild. Das Zahnrad wird ausgeblendet und die Zurück-Navigation wird abgefangen. Zum Entsperren die unsichtbare Ecke links oben 3 Sekunden gedrückt halten oder dort fünfmal schnell tippen. Anschließend die PIN eingeben.</p>
         <label>Neue PIN (4–8 Ziffern)
-          <input id="kioskPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="PIN festlegen oder ändern">
+          <input id="kioskPinInput" class="pin-secret" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8"
+            autocomplete="off" autocapitalize="off" spellcheck="false" readonly
+            name="cc-kiosk-code-v07" data-1p-ignore data-lpignore="true" data-form-type="other">
         </label>
+        <p class="settings-help compact-help">Das Feld bleibt immer leer. Leer lassen bedeutet: vorhandene PIN beibehalten.</p>
+        <label class="check-row"><input id="keepAwakeEnabled" type="checkbox"> Bildschirm nach der ersten Bedienung wach halten</label>
         <button id="startKioskButton" class="primary-button" type="button">Fotobox-Modus starten</button>
       </section>
 
@@ -178,10 +285,12 @@
   </dialog>
 
   <dialog id="unlockDialog" class="unlock-dialog">
-    <form method="dialog" id="unlockForm">
+    <form method="dialog" id="unlockForm" autocomplete="off">
       <h2>Fotobox entsperren</h2>
       <label for="unlockPinInput">PIN</label>
-      <input id="unlockPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+      <input id="unlockPinInput" class="pin-secret" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8"
+        autocomplete="off" autocapitalize="off" spellcheck="false" readonly
+        name="cc-unlock-code-v07" data-1p-ignore data-lpignore="true" data-form-type="other">
       <div id="unlockMessage" class="settings-message"></div>
       <div class="dialog-actions static-actions">
         <button value="cancel" class="secondary-button">Abbrechen</button>
@@ -196,6 +305,6 @@
 
   <div id="printArea" aria-hidden="true"><img id="printImage" alt=""></div>
 
-  <script src="app.js?v=0.4" defer></script>
+  <script src="app.js?v=0.7" defer></script>
 </body>
 </html>

@@ -10,9 +10,16 @@ const els = {
   startButton: $('startButton'),
   settingsButton: $('settingsButton'),
   startStatus: $('startStatus'),
+  activeSessionLabel: $('activeSessionLabel'),
+  startHintText: $('startHintText'),
+  attractLayer: $('attractLayer'),
+  attractBubble: $('attractBubble'),
+  attractText: $('attractText'),
   cameraFrame: $('cameraFrame'),
   cameraVideo: $('cameraVideo'),
   cameraOverlay: $('cameraOverlay'),
+  posePrompt: $('posePrompt'),
+  posePromptText: $('posePromptText'),
   countdown: $('countdown'),
   cameraHint: $('cameraHint'),
   flash: $('flash'),
@@ -31,6 +38,30 @@ const els = {
   settingsDialog: $('settingsDialog'),
   settingsForm: $('settingsForm'),
   settingsMessage: $('settingsMessage'),
+  sessionSelect: $('sessionSelect'),
+  newSessionName: $('newSessionName'),
+  addSessionButton: $('addSessionButton'),
+  sessionNameInput: $('sessionNameInput'),
+  renameSessionButton: $('renameSessionButton'),
+  deleteSessionButton: $('deleteSessionButton'),
+  backgroundMode: $('backgroundMode'),
+  backgroundFit: $('backgroundFit'),
+  customBackgroundFields: $('customBackgroundFields'),
+  backgroundPortraitFile: $('backgroundPortraitFile'),
+  backgroundLandscapeFile: $('backgroundLandscapeFile'),
+  backgroundPortraitName: $('backgroundPortraitName'),
+  backgroundLandscapeName: $('backgroundLandscapeName'),
+  clearBackgroundButton: $('clearBackgroundButton'),
+  startButtonTextInput: $('startButtonTextInput'),
+  startHintInput: $('startHintInput'),
+  attractEnabled: $('attractEnabled'),
+  attractPhrases: $('attractPhrases'),
+  promptEnabled: $('promptEnabled'),
+  promptSeconds: $('promptSeconds'),
+  promptPhrases: $('promptPhrases'),
+  speechEnabled: $('speechEnabled'),
+  speechVolume: $('speechVolume'),
+  speechVolumeValue: $('speechVolumeValue'),
   countdownSeconds: $('countdownSeconds'),
   resultSeconds: $('resultSeconds'),
   beepEnabled: $('beepEnabled'),
@@ -40,6 +71,7 @@ const els = {
   overlayLandscapeFile: $('overlayLandscapeFile'),
   overlayPortraitName: $('overlayPortraitName'),
   overlayLandscapeName: $('overlayLandscapeName'),
+  clearOverlayButton: $('clearOverlayButton'),
   qrEnabled: $('qrEnabled'),
   emailEnabled: $('emailEnabled'),
   printEnabled: $('printEnabled'),
@@ -58,6 +90,7 @@ const els = {
   saveSettingsButton: $('saveSettingsButton'),
   kioskPinInput: $('kioskPinInput'),
   startKioskButton: $('startKioskButton'),
+  keepAwakeEnabled: $('keepAwakeEnabled'),
   unlockDialog: $('unlockDialog'),
   unlockForm: $('unlockForm'),
   unlockPinInput: $('unlockPinInput'),
@@ -71,7 +104,37 @@ const els = {
   printImage: $('printImage')
 };
 
-const DEFAULT_SETTINGS = {
+const DEFAULT_PROMPT_PHRASES = [
+  'Bitte lächeln!',
+  'Cheese!',
+  'Alle zusammen!',
+  'Und jetzt lächeln!',
+  'Nicht bewegen!'
+];
+
+const DEFAULT_ATTRACT_PHRASES = [
+  'Mach ein Foto!',
+  'Tippe auf START',
+  'Bereit für dein Foto?',
+  'Lächeln nicht vergessen!'
+];
+
+const DEFAULT_SESSION = Object.freeze({
+  id: 'general',
+  name: 'Allgemein',
+  slug: 'allgemein',
+  createdAt: 0,
+  backgroundMode: 'default',
+  backgroundFit: 'cover',
+  startButtonText: 'START',
+  startHintText: 'Einmal tippen – der Countdown beginnt sofort.',
+  attractEnabled: true,
+  attractPhrases: DEFAULT_ATTRACT_PHRASES.join('\n'),
+  promptEnabled: true,
+  promptSeconds: 2,
+  promptPhrases: DEFAULT_PROMPT_PHRASES.join('\n'),
+  speechEnabled: false,
+  speechVolume: 0.9,
   countdownSeconds: 5,
   resultSeconds: 10,
   beepEnabled: true,
@@ -79,7 +142,13 @@ const DEFAULT_SETTINGS = {
   qrEnabled: true,
   emailEnabled: false,
   printEnabled: false,
-  shareEnabled: true,
+  shareEnabled: true
+});
+
+const DEFAULT_SETTINGS = {
+  sessions: [{ ...DEFAULT_SESSION }],
+  activeSessionId: 'general',
+  keepAwakeEnabled: true,
   uploadEnabled: false,
   supabaseUrl: '',
   supabaseAnonKey: '',
@@ -100,6 +169,8 @@ let currentPhotoUrl = '';
 let currentUploadedUrl = '';
 let resultTimerId = null;
 let cameraOverlayObjectUrl = '';
+let startBackgroundObjectUrl = '';
+let startBackgroundApplyToken = 0;
 let wakeLock = null;
 let audioContext = null;
 let uploadInProgress = false;
@@ -109,16 +180,249 @@ let unlockHoldStartedAt = 0;
 let unlockTapCount = 0;
 let unlockTapResetTimer = null;
 let kioskWasFullscreen = false;
+let kioskHistoryGuardArmed = false;
+let editingSessionId = settings.activeSessionId;
+let currentRunSession = null;
+let attractTimerId = null;
+let lastAttractPhrase = '';
+let lastAttractAnimation = '';
+let lastPromptPhrase = '';
+let lastPromptAnimation = '';
+let lastPromptPosition = '';
+
+function slugifySessionName(value) {
+  const base = String(value || '')
+    .trim()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 70);
+  return base || 'album';
+}
+
+function clampNumber(value, minimum, maximum, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(maximum, Math.max(minimum, number));
+}
+
+function normalizePhraseText(value, fallbackLines, maxLength = 800) {
+  const lines = String(value || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  return (lines.length ? lines : fallbackLines).join('\n').slice(0, maxLength);
+}
+
+function normalizeSession(raw = {}, legacy = {}) {
+  const base = { ...DEFAULT_SESSION, ...legacy, ...raw };
+  const name = String(base.name || '').trim().replace(/\s+/g, ' ').slice(0, 80) || 'Album';
+  return {
+    id: String(base.id || makeId()),
+    name,
+    slug: slugifySessionName(base.slug || name),
+    createdAt: Number(base.createdAt) || Date.now(),
+    backgroundMode: ['default', 'custom'].includes(base.backgroundMode) ? base.backgroundMode : 'default',
+    backgroundFit: ['cover', 'contain'].includes(base.backgroundFit) ? base.backgroundFit : 'cover',
+    startButtonText: String(base.startButtonText || 'START').trim().slice(0, 24) || 'START',
+    startHintText: String(base.startHintText || DEFAULT_SESSION.startHintText).trim().slice(0, 120),
+    attractEnabled: base.attractEnabled !== false,
+    attractPhrases: normalizePhraseText(base.attractPhrases, DEFAULT_ATTRACT_PHRASES, 600),
+    promptEnabled: base.promptEnabled !== false,
+    promptSeconds: clampNumber(base.promptSeconds, 1, 8, 2),
+    promptPhrases: normalizePhraseText(base.promptPhrases, DEFAULT_PROMPT_PHRASES, 800),
+    speechEnabled: Boolean(base.speechEnabled),
+    speechVolume: clampNumber(base.speechVolume, 0, 1, 0.9),
+    countdownSeconds: [3, 5, 10].includes(Number(base.countdownSeconds)) ? Number(base.countdownSeconds) : 5,
+    resultSeconds: [0, 5, 10, 20].includes(Number(base.resultSeconds)) ? Number(base.resultSeconds) : 10,
+    beepEnabled: base.beepEnabled !== false,
+    overlayMode: ['none', 'builtin', 'custom'].includes(base.overlayMode) ? base.overlayMode : 'builtin',
+    qrEnabled: base.qrEnabled !== false,
+    emailEnabled: Boolean(base.emailEnabled),
+    printEnabled: Boolean(base.printEnabled),
+    shareEnabled: base.shareEnabled !== false
+  };
+}
+
+function normalizeSessions(rawSessions, legacy = {}) {
+  const source = Array.isArray(rawSessions) ? rawSessions : [];
+  const sessions = [];
+  const usedIds = new Set();
+  const usedSlugs = new Set();
+
+  for (const raw of source) {
+    const session = normalizeSession(raw, legacy);
+    if (!session.name) continue;
+    if (usedIds.has(session.id)) session.id = makeId();
+    const baseSlug = session.slug;
+    let slug = baseSlug;
+    let suffix = 2;
+    while (usedSlugs.has(slug)) slug = `${baseSlug}-${suffix++}`;
+    session.slug = slug;
+    usedIds.add(session.id);
+    usedSlugs.add(session.slug);
+    sessions.push(session);
+  }
+
+  if (!sessions.length) sessions.push(normalizeSession(DEFAULT_SESSION, legacy));
+  return sessions;
+}
+
+function normalizeSettings(raw = {}) {
+  const merged = { ...DEFAULT_SETTINGS, ...raw };
+  const legacy = {
+    countdownSeconds: raw.countdownSeconds,
+    resultSeconds: raw.resultSeconds,
+    beepEnabled: raw.beepEnabled,
+    overlayMode: raw.overlayMode,
+    qrEnabled: raw.qrEnabled,
+    emailEnabled: raw.emailEnabled,
+    printEnabled: raw.printEnabled,
+    shareEnabled: raw.shareEnabled
+  };
+  merged.sessions = normalizeSessions(raw.sessions || DEFAULT_SETTINGS.sessions, legacy);
+  if (!merged.sessions.some((session) => session.id === merged.activeSessionId)) {
+    merged.activeSessionId = merged.sessions[0].id;
+  }
+  merged.keepAwakeEnabled = raw.keepAwakeEnabled !== false;
+  return merged;
+}
 
 function loadSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('chaosCrewSettings') || '{}') };
+    return normalizeSettings(JSON.parse(localStorage.getItem('chaosCrewSettings') || '{}'));
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return normalizeSettings();
   }
 }
 
+function getActiveSession(sourceSettings = settings) {
+  const sessions = normalizeSessions(sourceSettings.sessions);
+  return sessions.find((session) => session.id === sourceSettings.activeSessionId) || sessions[0];
+}
+
+function makeUniqueSessionSlug(name, sessions = settings.sessions) {
+  const used = new Set(normalizeSessions(sessions).map((session) => session.slug));
+  const base = slugifySessionName(name);
+  let slug = base;
+  let suffix = 2;
+  while (used.has(slug)) slug = `${base}-${suffix++}`;
+  return slug;
+}
+
+function updateActiveSessionLabel() {
+  const session = getActiveSession();
+  els.activeSessionLabel.textContent = `Album: ${session.name}`;
+  els.activeSessionLabel.title = session.name;
+  els.startButton.textContent = session.startButtonText || 'START';
+  els.startHintText.textContent = session.startHintText || '';
+}
+
+function renderSessionSelect(selectedId = settings.activeSessionId) {
+  const sessions = normalizeSessions(settings.sessions);
+  els.sessionSelect.replaceChildren();
+  for (const session of sessions) {
+    const option = document.createElement('option');
+    option.value = session.id;
+    option.textContent = session.name;
+    els.sessionSelect.append(option);
+  }
+  els.sessionSelect.value = sessions.some((session) => session.id === selectedId) ? selectedId : sessions[0].id;
+}
+
+function replaceSessionInSettings(session, sourceSettings = settings) {
+  return normalizeSettings({
+    ...sourceSettings,
+    sessions: sourceSettings.sessions.map((item) => item.id === session.id ? normalizeSession(session) : item)
+  });
+}
+
+function addSessionFromSettings() {
+  const name = els.newSessionName.value.trim().replace(/\s+/g, ' ');
+  if (name.length < 2) {
+    els.settingsMessage.textContent = 'Bitte einen Albumnamen mit mindestens 2 Zeichen eingeben.';
+    return;
+  }
+  if (settings.sessions.some((session) => session.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'))) {
+    els.settingsMessage.textContent = 'Dieses Album gibt es bereits.';
+    return;
+  }
+
+  syncEditingSessionToSettings();
+  const template = getActiveSession();
+  const session = normalizeSession({
+    ...template,
+    id: makeId(),
+    name: name.slice(0, 80),
+    slug: makeUniqueSessionSlug(name),
+    createdAt: Date.now(),
+    backgroundMode: 'default',
+    overlayMode: template.overlayMode === 'custom' ? 'none' : template.overlayMode
+  });
+  settings = normalizeSettings({ ...settings, sessions: [...settings.sessions, session], activeSessionId: session.id });
+  editingSessionId = session.id;
+  saveSettingsLocal();
+  renderSessionSelect(session.id);
+  applySessionToForm(session);
+  els.newSessionName.value = '';
+  els.settingsMessage.textContent = `Album „${session.name}“ wurde angelegt und ausgewählt.`;
+  updateActiveSessionLabel();
+  applySessionDesign();
+}
+
+function renameActiveSession() {
+  syncEditingSessionToSettings();
+  const session = getActiveSession();
+  const name = els.sessionNameInput.value.trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (name.length < 2) {
+    els.settingsMessage.textContent = 'Bitte einen Albumnamen mit mindestens 2 Zeichen eingeben.';
+    return;
+  }
+  if (settings.sessions.some((item) => item.id !== session.id && item.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'))) {
+    els.settingsMessage.textContent = 'Dieses Album gibt es bereits.';
+    return;
+  }
+  const renamed = normalizeSession({ ...session, name, slug: session.slug });
+  settings = replaceSessionInSettings(renamed);
+  saveSettingsLocal();
+  renderSessionSelect(renamed.id);
+  els.sessionNameInput.value = renamed.name;
+  updateActiveSessionLabel();
+  els.settingsMessage.textContent = `Album heißt jetzt „${renamed.name}“. Der bisherige Supabase-Ordner bleibt erhalten.`;
+}
+
+async function removeSessionAssets(sessionId) {
+  const assets = await dbGetAll('assets');
+  const prefix = `session:${sessionId}:`;
+  await Promise.all(assets.filter((asset) => String(asset.key).startsWith(prefix)).map((asset) => dbDelete('assets', asset.key)));
+}
+
+async function deleteActiveSession() {
+  syncEditingSessionToSettings();
+  if (settings.sessions.length <= 1) {
+    els.settingsMessage.textContent = 'Mindestens ein Album muss bestehen bleiben.';
+    return;
+  }
+  const session = getActiveSession();
+  if (!window.confirm(`Album „${session.name}“ wirklich aus der Fotobox entfernen? Bereits gespeicherte Fotos werden nicht gelöscht.`)) return;
+  await removeSessionAssets(session.id);
+  const remaining = settings.sessions.filter((item) => item.id !== session.id);
+  settings = normalizeSettings({ ...settings, sessions: remaining, activeSessionId: remaining[0].id });
+  editingSessionId = settings.activeSessionId;
+  saveSettingsLocal();
+  renderSessionSelect(editingSessionId);
+  applySessionToForm(getActiveSession());
+  updateActiveSessionLabel();
+  await applySessionDesign();
+  els.settingsMessage.textContent = 'Album wurde aus der Fotobox entfernt. Bereits gespeicherte Fotos bleiben erhalten.';
+}
+
 function saveSettingsLocal() {
+  settings = normalizeSettings(settings);
   localStorage.setItem('chaosCrewSettings', JSON.stringify(settings));
 }
 
@@ -147,6 +451,34 @@ async function hashPin(pin) {
 
 function validPin(pin) {
   return /^\d{4,8}$/.test(pin);
+}
+
+function armBlankPinField(field) {
+  if (!field) return;
+
+  const unlockField = () => {
+    field.removeAttribute('readonly');
+    field.value = '';
+  };
+
+  field.addEventListener('pointerdown', unlockField);
+  field.addEventListener('keydown', unlockField);
+  field.addEventListener('focus', unlockField);
+  field.addEventListener('blur', () => {
+    if (!field.value) field.setAttribute('readonly', 'readonly');
+  });
+}
+
+function clearPinField(field) {
+  if (!field) return;
+  field.value = '';
+  field.setAttribute('readonly', 'readonly');
+}
+
+function armKioskHistoryGuard() {
+  if (!kioskActive || kioskHistoryGuardArmed) return;
+  history.pushState({ ...(history.state || {}), chaosCrewKioskGuard: true }, '', location.href);
+  kioskHistoryGuardArmed = true;
 }
 
 function applyKioskState() {
@@ -182,6 +514,7 @@ async function activateKioskMode() {
   kioskActive = true;
   localStorage.setItem('chaosCrewKioskActive', 'true');
   applyKioskState();
+  armKioskHistoryGuard();
   if (els.settingsDialog.open) els.settingsDialog.close();
   await enterFullscreen();
   await requestWakeLock();
@@ -195,6 +528,7 @@ async function deactivateKioskMode() {
   unlockTapCount = 0;
   unlockHoldStartedAt = 0;
   kioskActive = false;
+  kioskHistoryGuardArmed = false;
   kioskWasFullscreen = false;
   localStorage.removeItem('chaosCrewKioskActive');
   applyKioskState();
@@ -207,10 +541,13 @@ function openUnlockDialog() {
   unlockHoldTimer = null;
   unlockHoldStartedAt = 0;
   els.unlockHoldFeedback.classList.add('hidden');
-  els.unlockPinInput.value = '';
+  clearPinField(els.unlockPinInput);
   els.unlockMessage.textContent = '';
   els.unlockDialog.showModal();
-  setTimeout(() => els.unlockPinInput.focus(), 50);
+  setTimeout(() => {
+    els.unlockPinInput.removeAttribute('readonly');
+    els.unlockPinInput.focus();
+  }, 50);
 }
 
 function resetUnlockTapCounter() {
@@ -345,15 +682,83 @@ async function cleanupOldPhotos() {
   await Promise.all(photos.filter((p) => p.status === 'uploaded' && p.createdAt < cutoff).map((p) => dbDelete('photos', p.id)));
 }
 
+function parsePhrases(value, fallback = DEFAULT_PROMPT_PHRASES) {
+  const lines = String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return lines.length ? lines : [...fallback];
+}
+
+function sessionAssetKey(sessionId, kind) {
+  return `session:${sessionId}:${kind}`;
+}
+
+function getEditingSession() {
+  return settings.sessions.find((session) => session.id === editingSessionId) || getActiveSession();
+}
+
+function collectSessionFromForm(baseSession = getEditingSession()) {
+  return normalizeSession({
+    ...baseSession,
+    backgroundMode: els.backgroundMode.value,
+    backgroundFit: els.backgroundFit.value,
+    startButtonText: els.startButtonTextInput.value,
+    startHintText: els.startHintInput.value,
+    attractEnabled: els.attractEnabled.checked,
+    attractPhrases: els.attractPhrases.value,
+    promptEnabled: els.promptEnabled.checked,
+    promptSeconds: Number(els.promptSeconds.value),
+    promptPhrases: els.promptPhrases.value,
+    speechEnabled: els.speechEnabled.checked,
+    speechVolume: Number(els.speechVolume.value) / 100,
+    countdownSeconds: Number(els.countdownSeconds.value),
+    resultSeconds: Number(els.resultSeconds.value),
+    beepEnabled: els.beepEnabled.checked,
+    overlayMode: els.overlayMode.value,
+    qrEnabled: els.qrEnabled.checked,
+    emailEnabled: els.emailEnabled.checked,
+    printEnabled: els.printEnabled.checked,
+    shareEnabled: els.shareEnabled.checked
+  });
+}
+
+function syncEditingSessionToSettings() {
+  if (!editingSessionId || !settings.sessions.some((session) => session.id === editingSessionId)) return;
+  settings = replaceSessionInSettings(collectSessionFromForm());
+}
+
+async function applySessionToForm(session) {
+  const normalized = normalizeSession(session);
+  editingSessionId = normalized.id;
+  els.sessionNameInput.value = normalized.name;
+  els.backgroundMode.value = normalized.backgroundMode;
+  els.backgroundFit.value = normalized.backgroundFit;
+  els.startButtonTextInput.value = normalized.startButtonText;
+  els.startHintInput.value = normalized.startHintText;
+  els.attractEnabled.checked = normalized.attractEnabled;
+  els.attractPhrases.value = normalized.attractPhrases;
+  els.promptEnabled.checked = normalized.promptEnabled;
+  els.promptSeconds.value = String(normalized.promptSeconds);
+  els.promptPhrases.value = normalized.promptPhrases;
+  els.speechEnabled.checked = normalized.speechEnabled;
+  els.speechVolume.value = String(Math.round(normalized.speechVolume * 100));
+  els.speechVolumeValue.textContent = `${Math.round(normalized.speechVolume * 100)} %`;
+  els.countdownSeconds.value = String(normalized.countdownSeconds);
+  els.resultSeconds.value = String(normalized.resultSeconds);
+  els.beepEnabled.checked = normalized.beepEnabled;
+  els.overlayMode.value = normalized.overlayMode;
+  els.qrEnabled.checked = normalized.qrEnabled;
+  els.emailEnabled.checked = normalized.emailEnabled;
+  els.printEnabled.checked = normalized.printEnabled;
+  els.shareEnabled.checked = normalized.shareEnabled;
+  toggleCustomBackgroundFields();
+  toggleCustomOverlayFields();
+  await refreshSessionAssetNames(normalized.id);
+}
+
 function applySettingsToForm() {
-  els.countdownSeconds.value = String(settings.countdownSeconds);
-  els.resultSeconds.value = String(settings.resultSeconds);
-  els.beepEnabled.checked = Boolean(settings.beepEnabled);
-  els.overlayMode.value = settings.overlayMode;
-  els.qrEnabled.checked = Boolean(settings.qrEnabled);
-  els.emailEnabled.checked = Boolean(settings.emailEnabled);
-  els.printEnabled.checked = Boolean(settings.printEnabled);
-  els.shareEnabled.checked = Boolean(settings.shareEnabled);
+  renderSessionSelect(settings.activeSessionId);
+  editingSessionId = settings.activeSessionId;
+  els.newSessionName.value = '';
+  els.keepAwakeEnabled.checked = Boolean(settings.keepAwakeEnabled);
   els.uploadEnabled.checked = Boolean(settings.uploadEnabled);
   els.supabaseUrl.value = settings.supabaseUrl;
   els.supabaseAnonKey.value = settings.supabaseAnonKey;
@@ -363,22 +768,16 @@ function applySettingsToForm() {
   els.backupEnabled.checked = Boolean(settings.backupEnabled);
   els.backupWebhookUrl.value = settings.backupWebhookUrl;
   els.backupWebhookToken.value = settings.backupWebhookToken;
-  els.kioskPinInput.value = '';
-  els.kioskPinInput.placeholder = settings.kioskPinHash ? 'PIN ist gesetzt – leer lassen zum Beibehalten' : 'PIN festlegen (4–8 Ziffern)';
-  toggleCustomOverlayFields();
-  refreshOverlayNames();
+  clearPinField(els.kioskPinInput);
+  applySessionToForm(getActiveSession());
 }
 
 function readSettingsFromForm() {
-  return {
-    countdownSeconds: Number(els.countdownSeconds.value),
-    resultSeconds: Number(els.resultSeconds.value),
-    beepEnabled: els.beepEnabled.checked,
-    overlayMode: els.overlayMode.value,
-    qrEnabled: els.qrEnabled.checked,
-    emailEnabled: els.emailEnabled.checked,
-    printEnabled: els.printEnabled.checked,
-    shareEnabled: els.shareEnabled.checked,
+  syncEditingSessionToSettings();
+  return normalizeSettings({
+    ...settings,
+    activeSessionId: els.sessionSelect.value || getActiveSession().id,
+    keepAwakeEnabled: els.keepAwakeEnabled.checked,
     uploadEnabled: els.uploadEnabled.checked,
     supabaseUrl: els.supabaseUrl.value.trim().replace(/\/$/, ''),
     supabaseAnonKey: els.supabaseAnonKey.value.trim(),
@@ -389,57 +788,169 @@ function readSettingsFromForm() {
     backupWebhookUrl: els.backupWebhookUrl.value.trim(),
     backupWebhookToken: els.backupWebhookToken.value.trim(),
     kioskPinHash: settings.kioskPinHash || ''
-  };
+  });
 }
 
 function validateSettings(candidate, newPin = '') {
-  if (newPin && !validPin(newPin)) {
-    return 'Die PIN muss aus 4 bis 8 Ziffern bestehen.';
-  }
-  if ((candidate.qrEnabled || candidate.emailEnabled) && !candidate.uploadEnabled && !candidate.emailWebhookUrl) {
+  if (newPin && !validPin(newPin)) return 'Die PIN muss aus 4 bis 8 Ziffern bestehen.';
+  const session = getActiveSession(candidate);
+  if ((session.qrEnabled || session.emailEnabled) && !candidate.uploadEnabled && !candidate.emailWebhookUrl) {
     return 'Für QR-Code und direkten Link sollte der Online-Upload aktiviert sein. Teilen per Datei funktioniert trotzdem.';
   }
   if (candidate.uploadEnabled && (!candidate.supabaseUrl || !candidate.supabaseAnonKey || !candidate.supabaseBucket)) {
-    return 'Für den Upload fehlen Supabase-URL, Anon Key oder Bucket.';
+    return 'Für den Upload fehlen Supabase-URL, Publishable Key oder Bucket.';
   }
-  if (candidate.backupEnabled && !candidate.backupWebhookUrl) {
-    return 'Für das Google-Fotos-Backup fehlt die Backup-Webhook-URL.';
-  }
+  if (candidate.backupEnabled && !candidate.backupWebhookUrl) return 'Für das Google-Fotos-Backup fehlt die Backup-Webhook-URL.';
   return '';
+}
+
+function toggleCustomBackgroundFields() {
+  els.customBackgroundFields.classList.toggle('hidden', els.backgroundMode.value !== 'custom');
 }
 
 function toggleCustomOverlayFields() {
   els.customOverlayFields.classList.toggle('hidden', els.overlayMode.value !== 'custom');
 }
 
-async function refreshOverlayNames() {
-  const portrait = await dbGet('assets', 'overlayPortrait');
-  const landscape = await dbGet('assets', 'overlayLandscape');
-  els.overlayPortraitName.textContent = portrait ? portrait.name : 'Noch keine Datei gewählt';
-  els.overlayLandscapeName.textContent = landscape ? landscape.name : 'Noch keine Datei gewählt';
+async function refreshSessionAssetNames(sessionId = editingSessionId) {
+  const [backgroundPortrait, backgroundLandscape, overlayPortrait, overlayLandscape] = await Promise.all([
+    dbGet('assets', sessionAssetKey(sessionId, 'backgroundPortrait')),
+    dbGet('assets', sessionAssetKey(sessionId, 'backgroundLandscape')),
+    dbGet('assets', sessionAssetKey(sessionId, 'overlayPortrait')),
+    dbGet('assets', sessionAssetKey(sessionId, 'overlayLandscape'))
+  ]);
+  els.backgroundPortraitName.textContent = backgroundPortrait?.name || 'Noch keine Datei gewählt';
+  els.backgroundLandscapeName.textContent = backgroundLandscape?.name || 'Noch keine Datei gewählt';
+  els.overlayPortraitName.textContent = overlayPortrait?.name || 'Noch keine Datei gewählt';
+  els.overlayLandscapeName.textContent = overlayLandscape?.name || 'Noch keine Datei gewählt';
 }
 
-async function storeOverlayFile(input, key, label) {
+async function storeSessionAsset(input, kind, label, pngOnly = false) {
   const file = input.files?.[0];
   if (!file) return;
-  if (file.type !== 'image/png') {
-    els.settingsMessage.textContent = 'Bitte eine PNG-Datei auswählen.';
+  const allowedImage = file.type.startsWith('image/');
+  if ((pngOnly && file.type !== 'image/png') || (!pngOnly && !allowedImage)) {
+    els.settingsMessage.textContent = pngOnly ? 'Bitte eine PNG-Datei auswählen.' : 'Bitte eine Bilddatei auswählen.';
     input.value = '';
     return;
   }
-  await dbPut('assets', { key, blob: file, name: file.name, savedAt: Date.now() });
+  const sessionId = els.sessionSelect.value || editingSessionId;
+  await dbPut('assets', { key: sessionAssetKey(sessionId, kind), blob: file, name: file.name, type: file.type, savedAt: Date.now() });
   label.textContent = file.name;
-  els.settingsMessage.textContent = 'PNG gespeichert.';
+  input.value = '';
+
+  const session = settings.sessions.find((item) => item.id === sessionId);
+  if (session) {
+    const patch = kind.startsWith('background') ? { backgroundMode: 'custom' } : { overlayMode: 'custom' };
+    settings = replaceSessionInSettings({ ...session, ...patch });
+    saveSettingsLocal();
+    if (kind.startsWith('background')) els.backgroundMode.value = 'custom';
+    else els.overlayMode.value = 'custom';
+    toggleCustomBackgroundFields();
+    toggleCustomOverlayFields();
+  }
+  els.settingsMessage.textContent = 'Datei für dieses Album gespeichert.';
+  if (sessionId === settings.activeSessionId && kind.startsWith('background')) await applySessionDesign();
 }
 
-async function getOverlaySource(orientation) {
-  if (settings.overlayMode === 'none') return '';
-  if (settings.overlayMode === 'builtin') {
+async function clearSessionAssets(kinds) {
+  const sessionId = els.sessionSelect.value || editingSessionId;
+  await Promise.all(kinds.map((kind) => dbDelete('assets', sessionAssetKey(sessionId, kind))));
+  await refreshSessionAssetNames(sessionId);
+}
+
+async function getSessionAsset(session, kind) {
+  const asset = await dbGet('assets', sessionAssetKey(session.id, kind));
+  return asset?.blob ? asset : null;
+}
+
+async function migrateLegacyOverlayAssets() {
+  const session = getActiveSession();
+  for (const [legacyKey, kind] of [['overlayPortrait', 'overlayPortrait'], ['overlayLandscape', 'overlayLandscape']]) {
+    const legacy = await dbGet('assets', legacyKey);
+    if (!legacy?.blob) continue;
+    const newKey = sessionAssetKey(session.id, kind);
+    const existing = await dbGet('assets', newKey);
+    if (!existing) await dbPut('assets', { ...legacy, key: newKey, savedAt: Date.now() });
+    await dbDelete('assets', legacyKey);
+  }
+}
+
+async function getOverlaySource(orientation, session = currentRunSession || getActiveSession()) {
+  if (session.overlayMode === 'none') return '';
+  if (session.overlayMode === 'builtin') {
     return orientation === 'portrait' ? 'assets/overlay-chaos-portrait.png' : 'assets/overlay-chaos-landscape.png';
   }
-  const asset = await dbGet('assets', orientation === 'portrait' ? 'overlayPortrait' : 'overlayLandscape');
+  const asset = await getSessionAsset(session, orientation === 'portrait' ? 'overlayPortrait' : 'overlayLandscape');
   if (!asset?.blob) return '';
   return URL.createObjectURL(asset.blob);
+}
+
+function stopAttractMode() {
+  if (attractTimerId) clearInterval(attractTimerId);
+  attractTimerId = null;
+  els.attractLayer.classList.add('hidden');
+  els.startButton.classList.remove('attention');
+}
+
+function pickDifferent(items, previous = '') {
+  if (!items.length) return '';
+  const choices = items.length > 1 ? items.filter((item) => item !== previous) : items;
+  return choices[Math.floor(Math.random() * choices.length)] || items[0];
+}
+
+function showNextAttractBeat() {
+  const session = getActiveSession();
+  const phrases = parsePhrases(session.attractPhrases, DEFAULT_ATTRACT_PHRASES);
+  const phrase = pickDifferent(phrases, lastAttractPhrase);
+  lastAttractPhrase = phrase;
+  els.attractText.textContent = phrase;
+  els.attractBubble.style.setProperty('--attract-x', `${12 + Math.random() * 76}%`);
+  els.attractBubble.style.setProperty('--attract-y', `${10 + Math.random() * 52}%`);
+  const animation = pickDifferent(['float', 'wiggle', 'pop'], lastAttractAnimation);
+  lastAttractAnimation = animation;
+  els.attractBubble.className = 'attract-bubble';
+  void els.attractBubble.offsetWidth;
+  els.attractBubble.className = `attract-bubble attract-${animation}`;
+}
+
+function startAttractMode() {
+  stopAttractMode();
+  const session = getActiveSession();
+  if (!session.attractEnabled || !els.startScreen.classList.contains('active')) return;
+  els.attractLayer.classList.remove('hidden');
+  els.startButton.classList.add('attention');
+  showNextAttractBeat();
+  attractTimerId = setInterval(showNextAttractBeat, 4200);
+}
+
+async function applySessionDesign() {
+  const token = ++startBackgroundApplyToken;
+  const session = getActiveSession();
+  updateActiveSessionLabel();
+
+  if (startBackgroundObjectUrl) {
+    URL.revokeObjectURL(startBackgroundObjectUrl);
+    startBackgroundObjectUrl = '';
+  }
+  els.startScreen.style.backgroundImage = '';
+  els.startScreen.style.backgroundSize = '';
+  els.startScreen.classList.remove('has-custom-background');
+
+  if (session.backgroundMode === 'custom') {
+    const orientation = isPortrait() ? 'portrait' : 'landscape';
+    const primaryKind = orientation === 'portrait' ? 'backgroundPortrait' : 'backgroundLandscape';
+    const fallbackKind = orientation === 'portrait' ? 'backgroundLandscape' : 'backgroundPortrait';
+    const asset = await getSessionAsset(session, primaryKind) || await getSessionAsset(session, fallbackKind);
+    if (token !== startBackgroundApplyToken) return;
+    if (asset?.blob) {
+      startBackgroundObjectUrl = URL.createObjectURL(asset.blob);
+      els.startScreen.style.backgroundImage = `url("${startBackgroundObjectUrl}")`;
+      els.startScreen.style.backgroundSize = session.backgroundFit;
+      els.startScreen.classList.add('has-custom-background');
+    }
+  }
+  if (els.startScreen.classList.contains('active')) startAttractMode();
 }
 
 async function updateCameraLayout() {
@@ -451,7 +962,7 @@ async function updateCameraLayout() {
     URL.revokeObjectURL(cameraOverlayObjectUrl);
     cameraOverlayObjectUrl = '';
   }
-  const source = await getOverlaySource(orientation);
+  const source = await getOverlaySource(orientation, currentRunSession || getActiveSession());
   if (!source) {
     els.cameraOverlay.removeAttribute('src');
     els.cameraOverlay.classList.add('hidden');
@@ -463,11 +974,21 @@ async function updateCameraLayout() {
 }
 
 async function requestWakeLock() {
+  if (!settings.keepAwakeEnabled) return;
   try {
-    if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    if ('wakeLock' in navigator && (!wakeLock || wakeLock.released)) {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
   } catch {
     wakeLock = null;
   }
+}
+
+async function releaseWakeLock() {
+  try {
+    if (wakeLock && !wakeLock.released) await wakeLock.release();
+  } catch {}
+  wakeLock = null;
 }
 
 async function startCamera() {
@@ -497,8 +1018,8 @@ function stopCamera() {
   els.cameraVideo.srcObject = null;
 }
 
-function initAudio() {
-  if (!settings.beepEnabled) return;
+function initAudio(session = currentRunSession || getActiveSession()) {
+  if (!session.beepEnabled) return;
   try {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === 'suspended') audioContext.resume();
@@ -507,8 +1028,8 @@ function initAudio() {
   }
 }
 
-function beep(frequency = 880, duration = 0.08) {
-  if (!settings.beepEnabled || !audioContext) return;
+function beep(frequency = 880, duration = 0.08, session = currentRunSession || getActiveSession()) {
+  if (!session.beepEnabled || !audioContext) return;
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
   oscillator.frequency.value = frequency;
@@ -519,17 +1040,51 @@ function beep(frequency = 880, duration = 0.08) {
   oscillator.stop(audioContext.currentTime + duration);
 }
 
-async function runCountdown() {
-  const seconds = Number(settings.countdownSeconds) || 5;
+function speakPrompt(phrase, session) {
+  if (!session.speechEnabled || !('speechSynthesis' in window) || !phrase) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    utterance.lang = 'de-DE';
+    utterance.volume = session.speechVolume;
+    utterance.rate = 1.02;
+    utterance.pitch = 1.05;
+    const voices = window.speechSynthesis.getVoices();
+    const germanVoice = voices.find((voice) => /^de(-|_)/i.test(voice.lang)) || voices.find((voice) => /German|Deutsch/i.test(voice.name));
+    if (germanVoice) utterance.voice = germanVoice;
+    window.speechSynthesis.speak(utterance);
+  } catch (error) {
+    console.warn('Sprachausgabe nicht verfügbar:', error);
+  }
+}
+
+async function runPosePrompt(session) {
+  if (!session.promptEnabled) return;
+  const phrases = parsePhrases(session.promptPhrases, DEFAULT_PROMPT_PHRASES);
+  const phrase = pickDifferent(phrases, lastPromptPhrase);
+  lastPromptPhrase = phrase;
+  const animation = pickDifferent(['bounce', 'wiggle', 'pop', 'slide'], lastPromptAnimation);
+  const position = pickDifferent(['top-left', 'top-right', 'center', 'bottom-left', 'bottom-right'], lastPromptPosition);
+  lastPromptAnimation = animation;
+  lastPromptPosition = position;
+
+  els.posePromptText.textContent = phrase;
+  els.posePrompt.className = `pose-prompt pose-${animation} pose-${position}`;
+  speakPrompt(phrase, session);
+  await wait(Math.round(session.promptSeconds * 1000));
+  els.posePrompt.classList.add('hidden');
+}
+
+async function runCountdown(session = currentRunSession || getActiveSession()) {
+  const seconds = Number(session.countdownSeconds) || 5;
   els.cameraHint.classList.add('hidden');
   for (let n = seconds; n > 0; n -= 1) {
     els.countdown.textContent = String(n);
-    if (n <= 3) beep(n === 1 ? 1100 : 820, 0.1);
+    if (n <= 3) beep(n === 1 ? 1100 : 820, 0.1, session);
     await wait(1000);
   }
   els.countdown.textContent = '';
 }
-
 function cropForRatio(sourceWidth, sourceHeight, targetRatio) {
   const sourceRatio = sourceWidth / sourceHeight;
   if (sourceRatio > targetRatio) {
@@ -564,7 +1119,7 @@ async function getStillSource() {
   return els.cameraVideo;
 }
 
-async function capturePhoto() {
+async function capturePhoto(session = currentRunSession || getActiveSession()) {
   const orientation = isPortrait() ? 'portrait' : 'landscape';
   const outputWidth = orientation === 'portrait' ? 2400 : 3200;
   const outputHeight = orientation === 'portrait' ? 3200 : 2400;
@@ -585,7 +1140,7 @@ async function capturePhoto() {
 
   if (source instanceof ImageBitmap) source.close();
 
-  const overlaySource = await getOverlaySource(orientation);
+  const overlaySource = await getOverlaySource(orientation, session);
   if (overlaySource) {
     try {
       const overlay = await loadImageFromUrl(overlaySource);
@@ -602,7 +1157,7 @@ async function capturePhoto() {
   return { blob, orientation, width: outputWidth, height: outputHeight };
 }
 
-async function savePhotoRecord(photo) {
+async function savePhotoRecord(photo, session = currentRunSession || getActiveSession()) {
   const record = {
     id: makeId(),
     blob: photo.blob,
@@ -610,6 +1165,9 @@ async function savePhotoRecord(photo) {
     width: photo.width,
     height: photo.height,
     createdAt: Date.now(),
+    sessionId: session.id,
+    sessionName: session.name,
+    sessionSlug: session.slug,
     status: settings.uploadEnabled ? 'pending' : 'local',
     attempts: 0,
     url: '',
@@ -622,7 +1180,8 @@ async function savePhotoRecord(photo) {
 
 function buildStoragePath(record) {
   const date = new Date(record.createdAt).toISOString().slice(0, 10);
-  return `${date}/${record.id}.jpg`;
+  const sessionSlug = slugifySessionName(record.sessionSlug || record.sessionName || 'allgemein');
+  return `${sessionSlug}/${date}/${record.id}.jpg`;
 }
 
 function supabaseConfigured() {
@@ -676,7 +1235,10 @@ async function uploadRecord(record) {
       id: updated.id,
       path: updated.path,
       url: updated.url,
-      createdAt: updated.createdAt
+      createdAt: updated.createdAt,
+      sessionId: updated.sessionId || '',
+      sessionName: updated.sessionName || 'Allgemein',
+      sessionSlug: updated.sessionSlug || 'allgemein'
     }).catch((error) => console.warn('Backup-Webhook:', error));
   }
   return updated;
@@ -713,8 +1275,9 @@ async function processUploadQueue() {
 }
 
 function setQrUrl(url) {
+  const session = currentRunSession || getActiveSession();
   currentUploadedUrl = url || '';
-  if (!settings.qrEnabled || !url) {
+  if (!session.qrEnabled || !url) {
     els.qrBlock.classList.add('hidden');
     els.qrImage.removeAttribute('src');
     return;
@@ -732,7 +1295,8 @@ function clearResultTimer() {
 
 function startResultTimer() {
   clearResultTimer();
-  let remaining = Number(settings.resultSeconds) || 0;
+  const session = currentRunSession || getActiveSession();
+  let remaining = Number(session.resultSeconds) || 0;
   if (remaining <= 0) {
     els.returnTimer.textContent = 'Bleibt geöffnet, bis „Weiter“ gedrückt wird.';
     return;
@@ -750,10 +1314,11 @@ function startResultTimer() {
 }
 
 async function prepareResultDistribution(record) {
+  const session = currentRunSession || getActiveSession();
   els.qrBlock.classList.add('hidden');
-  els.emailBlock.classList.toggle('hidden', !settings.emailEnabled);
-  els.printButton.classList.toggle('hidden', !settings.printEnabled);
-  els.shareButton.classList.toggle('hidden', !settings.shareEnabled);
+  els.emailBlock.classList.toggle('hidden', !session.emailEnabled);
+  els.printButton.classList.toggle('hidden', !session.printEnabled);
+  els.shareButton.classList.toggle('hidden', !session.shareEnabled);
   els.emailInput.value = '';
   currentUploadedUrl = record.url || '';
 
@@ -803,36 +1368,40 @@ async function showResult(record) {
 
 async function beginSession() {
   if (kioskActive) await enterFullscreen();
+  currentRunSession = { ...getActiveSession() };
+  stopAttractMode();
   els.startButton.disabled = true;
   clearResultTimer();
   showScreen(els.cameraScreen);
   els.cameraHint.textContent = 'Kamera wird vorbereitet …';
   els.cameraHint.classList.remove('hidden');
+  els.posePrompt.classList.add('hidden');
   els.countdown.textContent = '';
-  initAudio();
+  initAudio(currentRunSession);
   await requestWakeLock();
   await updateCameraLayout();
   try {
     await startCamera();
-    els.cameraHint.textContent = 'Gleich geht’s los …';
-    await wait(450);
-    await runCountdown();
+    els.cameraHint.classList.add('hidden');
+    await runPosePrompt(currentRunSession);
+    await runCountdown(currentRunSession);
     els.flash.classList.remove('fire');
     void els.flash.offsetWidth;
     els.flash.classList.add('fire');
-    beep(1300, 0.13);
-    const photo = await capturePhoto();
-    const record = await savePhotoRecord(photo);
+    beep(1300, 0.13, currentRunSession);
+    const photo = await capturePhoto(currentRunSession);
+    const record = await savePhotoRecord(photo, currentRunSession);
     await showResult(record);
   } catch (error) {
     stopCamera();
+    currentRunSession = null;
     showScreen(els.startScreen);
     els.startStatus.textContent = error.message || 'Die Kamera konnte nicht gestartet werden.';
+    await applySessionDesign();
   } finally {
     els.startButton.disabled = false;
   }
 }
-
 function resetToStart() {
   clearResultTimer();
   stopCamera();
@@ -845,7 +1414,9 @@ function resetToStart() {
     URL.revokeObjectURL(currentPhotoUrl);
     currentPhotoUrl = '';
   }
+  currentRunSession = null;
   showScreen(els.startScreen);
+  applySessionDesign();
   updateQueueInfo();
   processUploadQueue();
 }
@@ -853,10 +1424,11 @@ function resetToStart() {
 async function sharePhoto() {
   if (!currentPhoto?.blob) return;
   clearResultTimer();
-  const file = new File([currentPhoto.blob], `chaos-crew-${currentPhoto.id}.jpg`, { type: 'image/jpeg' });
+  const sessionSlug = slugifySessionName(currentPhoto.sessionSlug || currentPhoto.sessionName || 'allgemein');
+  const file = new File([currentPhoto.blob], `${sessionSlug}-${currentPhoto.id}.jpg`, { type: 'image/jpeg' });
   try {
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ title: 'Chaos-Crew-Foto', text: currentUploadedUrl ? `Foto: ${currentUploadedUrl}` : 'Dein Chaos-Crew-Foto', files: [file] });
+      await navigator.share({ title: currentPhoto.sessionName || 'Chaos-Crew-Foto', text: currentUploadedUrl ? `Foto: ${currentUploadedUrl}` : 'Dein Fotobox-Foto', files: [file] });
     } else if (currentUploadedUrl && navigator.share) {
       await navigator.share({ title: 'Chaos-Crew-Foto', url: currentUploadedUrl });
     } else if (currentUploadedUrl) {
@@ -885,7 +1457,9 @@ async function sendEmail() {
         email,
         photoUrl: currentUploadedUrl,
         photoId: currentPhoto?.id,
-        createdAt: currentPhoto?.createdAt
+        createdAt: currentPhoto?.createdAt,
+        sessionId: currentPhoto?.sessionId || '',
+        sessionName: currentPhoto?.sessionName || 'Allgemein'
       });
       els.uploadState.textContent = 'E-Mail wurde versendet.';
       els.emailInput.value = '';
@@ -934,7 +1508,11 @@ async function saveSettingsFromDialog(event) {
   }
   settings = candidate;
   saveSettingsLocal();
-  els.kioskPinInput.value = '';
+  editingSessionId = settings.activeSessionId;
+  updateActiveSessionLabel();
+  await applySessionDesign();
+  if (settings.keepAwakeEnabled) await requestWakeLock(); else await releaseWakeLock();
+  clearPinField(els.kioskPinInput);
   els.settingsMessage.textContent = 'Gespeichert.';
   await updateQueueInfo();
   setTimeout(() => els.settingsDialog.close(), 300);
@@ -958,12 +1536,16 @@ async function startKioskModeFromSettings() {
   kioskActive = true;
   localStorage.setItem('chaosCrewKioskActive', 'true');
   applyKioskState();
+  armKioskHistoryGuard();
   if (els.settingsDialog.open) els.settingsDialog.close();
   await enterFullscreen();
 
   if (newPin) candidate.kioskPinHash = await hashPin(newPin);
   settings = candidate;
   saveSettingsLocal();
+  editingSessionId = settings.activeSessionId;
+  updateActiveSessionLabel();
+  await applySessionDesign();
   await requestWakeLock();
   await updateQueueInfo();
 }
@@ -988,9 +1570,50 @@ async function unlockKiosk(event) {
 
 els.startButton.addEventListener('click', beginSession);
 els.settingsButton.addEventListener('click', openSettings);
+els.sessionSelect.addEventListener('change', async () => {
+  syncEditingSessionToSettings();
+  settings.activeSessionId = els.sessionSelect.value;
+  editingSessionId = settings.activeSessionId;
+  saveSettingsLocal();
+  await applySessionToForm(getActiveSession());
+  updateActiveSessionLabel();
+  await applySessionDesign();
+  els.settingsMessage.textContent = `Aktives Album: ${getActiveSession().name}`;
+});
+els.addSessionButton.addEventListener('click', addSessionFromSettings);
+els.renameSessionButton.addEventListener('click', renameActiveSession);
+els.deleteSessionButton.addEventListener('click', deleteActiveSession);
+els.newSessionName.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addSessionFromSettings();
+  }
+});
+els.backgroundMode.addEventListener('change', toggleCustomBackgroundFields);
+els.backgroundFit.addEventListener('change', () => { syncEditingSessionToSettings(); saveSettingsLocal(); applySessionDesign(); });
+els.backgroundPortraitFile.addEventListener('change', () => storeSessionAsset(els.backgroundPortraitFile, 'backgroundPortrait', els.backgroundPortraitName));
+els.backgroundLandscapeFile.addEventListener('change', () => storeSessionAsset(els.backgroundLandscapeFile, 'backgroundLandscape', els.backgroundLandscapeName));
+els.clearBackgroundButton.addEventListener('click', async () => {
+  await clearSessionAssets(['backgroundPortrait', 'backgroundLandscape']);
+  els.backgroundMode.value = 'default';
+  syncEditingSessionToSettings();
+  saveSettingsLocal();
+  toggleCustomBackgroundFields();
+  els.settingsMessage.textContent = 'Hintergrundbilder dieses Albums wurden entfernt.';
+  await applySessionDesign();
+});
 els.overlayMode.addEventListener('change', toggleCustomOverlayFields);
-els.overlayPortraitFile.addEventListener('change', () => storeOverlayFile(els.overlayPortraitFile, 'overlayPortrait', els.overlayPortraitName));
-els.overlayLandscapeFile.addEventListener('change', () => storeOverlayFile(els.overlayLandscapeFile, 'overlayLandscape', els.overlayLandscapeName));
+els.overlayPortraitFile.addEventListener('change', () => storeSessionAsset(els.overlayPortraitFile, 'overlayPortrait', els.overlayPortraitName, true));
+els.overlayLandscapeFile.addEventListener('change', () => storeSessionAsset(els.overlayLandscapeFile, 'overlayLandscape', els.overlayLandscapeName, true));
+els.clearOverlayButton.addEventListener('click', async () => {
+  await clearSessionAssets(['overlayPortrait', 'overlayLandscape']);
+  els.overlayMode.value = 'none';
+  syncEditingSessionToSettings();
+  saveSettingsLocal();
+  toggleCustomOverlayFields();
+  els.settingsMessage.textContent = 'Eigene Rahmen dieses Albums wurden entfernt.';
+});
+els.speechVolume.addEventListener('input', () => { els.speechVolumeValue.textContent = `${els.speechVolume.value} %`; });
 els.saveSettingsButton.addEventListener('click', saveSettingsFromDialog);
 els.startKioskButton.addEventListener('click', startKioskModeFromSettings);
 els.unlockButton.addEventListener('click', unlockKiosk);
@@ -1011,13 +1634,28 @@ els.nextButton.addEventListener('click', resetToStart);
 els.shareButton.addEventListener('click', sharePhoto);
 els.emailButton.addEventListener('click', sendEmail);
 els.printButton.addEventListener('click', printPhoto);
+
+window.addEventListener('popstate', () => {
+  if (!kioskActive) return;
+  history.pushState({ ...(history.state || {}), chaosCrewKioskGuard: true }, '', location.href);
+  kioskHistoryGuardArmed = true;
+  if (!document.fullscreenElement) {
+    els.fullscreenRecovery.classList.remove('hidden');
+  }
+});
+
 window.addEventListener('online', () => { updateQueueInfo(); processUploadQueue(); });
 window.addEventListener('offline', updateQueueInfo);
+let resizeTimer = null;
 window.addEventListener('resize', () => {
-  if (els.cameraScreen.classList.contains('active')) updateCameraLayout();
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (els.cameraScreen.classList.contains('active')) updateCameraLayout();
+    if (els.startScreen.classList.contains('active')) applySessionDesign();
+  }, 120);
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && els.cameraScreen.classList.contains('active')) requestWakeLock();
+  if (document.visibilityState === 'visible' && settings.keepAwakeEnabled) requestWakeLock();
 });
 document.addEventListener('fullscreenchange', () => {
   if (!kioskActive) {
@@ -1043,7 +1681,7 @@ if ('serviceWorker' in navigator) {
 
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('./sw.js?v=0.4', {
+      const registration = await navigator.serviceWorker.register('./sw.js?v=0.7', {
         updateViaCache: 'none'
       });
       await registration.update();
@@ -1058,10 +1696,17 @@ if ('serviceWorker' in navigator) {
     kioskActive = false;
     localStorage.removeItem('chaosCrewKioskActive');
   }
+  armBlankPinField(els.kioskPinInput);
+  armBlankPinField(els.unlockPinInput);
   applyKioskState();
+  if (kioskActive) armKioskHistoryGuard();
   applySettingsToForm();
+  updateActiveSessionLabel();
   await openDb();
+  await migrateLegacyOverlayAssets();
+  await applySessionDesign();
   await cleanupOldPhotos();
   await updateQueueInfo();
   processUploadQueue();
+  if (kioskActive && settings.keepAwakeEnabled) requestWakeLock();
 })();

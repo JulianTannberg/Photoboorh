@@ -63,6 +63,8 @@ const els = {
   unlockPinInput: $('unlockPinInput'),
   unlockMessage: $('unlockMessage'),
   unlockButton: $('unlockButton'),
+  unlockHotspot: $('unlockHotspot'),
+  unlockHoldFeedback: $('unlockHoldFeedback'),
   fullscreenRecovery: $('fullscreenRecovery'),
   resumeFullscreenButton: $('resumeFullscreenButton'),
   printArea: $('printArea'),
@@ -103,6 +105,9 @@ let audioContext = null;
 let uploadInProgress = false;
 let kioskActive = localStorage.getItem('chaosCrewKioskActive') === 'true';
 let unlockHoldTimer = null;
+let unlockHoldStartedAt = 0;
+let unlockTapCount = 0;
+let unlockTapResetTimer = null;
 let kioskWasFullscreen = false;
 
 function loadSettings() {
@@ -146,6 +151,8 @@ function validPin(pin) {
 
 function applyKioskState() {
   document.body.classList.toggle('kiosk-mode', kioskActive);
+  els.unlockHotspot.setAttribute('aria-hidden', kioskActive ? 'false' : 'true');
+  els.unlockHoldFeedback.classList.add('hidden');
   els.fullscreenRecovery.classList.add('hidden');
 }
 
@@ -181,6 +188,12 @@ async function activateKioskMode() {
 }
 
 async function deactivateKioskMode() {
+  clearTimeout(unlockHoldTimer);
+  clearTimeout(unlockTapResetTimer);
+  unlockHoldTimer = null;
+  unlockTapResetTimer = null;
+  unlockTapCount = 0;
+  unlockHoldStartedAt = 0;
   kioskActive = false;
   kioskWasFullscreen = false;
   localStorage.removeItem('chaosCrewKioskActive');
@@ -190,21 +203,70 @@ async function deactivateKioskMode() {
 
 function openUnlockDialog() {
   if (!kioskActive || els.unlockDialog.open) return;
+  clearTimeout(unlockHoldTimer);
+  unlockHoldTimer = null;
+  unlockHoldStartedAt = 0;
+  els.unlockHoldFeedback.classList.add('hidden');
   els.unlockPinInput.value = '';
   els.unlockMessage.textContent = '';
   els.unlockDialog.showModal();
   setTimeout(() => els.unlockPinInput.focus(), 50);
 }
 
-function beginUnlockHold(event) {
-  if (!kioskActive || event.clientX > 90 || event.clientY > 90 || els.unlockDialog.open) return;
-  clearTimeout(unlockHoldTimer);
-  unlockHoldTimer = setTimeout(openUnlockDialog, 4000);
+function resetUnlockTapCounter() {
+  unlockTapCount = 0;
+  clearTimeout(unlockTapResetTimer);
+  unlockTapResetTimer = null;
 }
 
-function cancelUnlockHold() {
+function registerUnlockTap() {
+  if (!kioskActive || els.unlockDialog.open) return;
+  unlockTapCount += 1;
+  clearTimeout(unlockTapResetTimer);
+  unlockTapResetTimer = setTimeout(resetUnlockTapCounter, 2600);
+
+  if (unlockTapCount >= 5) {
+    resetUnlockTapCounter();
+    openUnlockDialog();
+  }
+}
+
+function beginUnlockHold(event) {
+  if (!kioskActive || els.unlockDialog.open) return;
+  event.preventDefault();
+
+  clearTimeout(unlockHoldTimer);
+  unlockHoldStartedAt = Date.now();
+  els.unlockHoldFeedback.classList.remove('hidden');
+
+  try {
+    if (event.pointerId !== undefined && els.unlockHotspot.setPointerCapture) {
+      els.unlockHotspot.setPointerCapture(event.pointerId);
+    }
+  } catch {}
+
+  unlockHoldTimer = setTimeout(() => {
+    unlockHoldTimer = null;
+    els.unlockHoldFeedback.classList.add('hidden');
+    resetUnlockTapCounter();
+    openUnlockDialog();
+  }, 3000);
+}
+
+function cancelUnlockHold(event) {
+  if (event) event.preventDefault();
+
+  const heldFor = unlockHoldStartedAt ? Date.now() - unlockHoldStartedAt : 0;
+  const wasPending = Boolean(unlockHoldTimer);
+
   clearTimeout(unlockHoldTimer);
   unlockHoldTimer = null;
+  unlockHoldStartedAt = 0;
+  els.unlockHoldFeedback.classList.add('hidden');
+
+  if (wasPending && heldFor > 0 && heldFor < 850) {
+    registerUnlockTap();
+  }
 }
 
 function openDb() {
@@ -933,12 +995,11 @@ els.saveSettingsButton.addEventListener('click', saveSettingsFromDialog);
 els.startKioskButton.addEventListener('click', startKioskModeFromSettings);
 els.unlockButton.addEventListener('click', unlockKiosk);
 els.resumeFullscreenButton.addEventListener('click', enterFullscreen);
-document.addEventListener('pointerdown', beginUnlockHold);
-document.addEventListener('pointerup', cancelUnlockHold);
-document.addEventListener('pointercancel', cancelUnlockHold);
-document.addEventListener('pointermove', (event) => {
-  if (event.clientX > 100 || event.clientY > 100) cancelUnlockHold();
-});
+els.unlockHotspot.addEventListener('pointerdown', beginUnlockHold);
+els.unlockHotspot.addEventListener('pointerup', cancelUnlockHold);
+els.unlockHotspot.addEventListener('pointercancel', cancelUnlockHold);
+els.unlockHotspot.addEventListener('lostpointercapture', cancelUnlockHold);
+els.unlockHotspot.addEventListener('contextmenu', (event) => event.preventDefault());
 els.retryUploadsButton.addEventListener('click', async () => {
   settings = readSettingsFromForm();
   saveSettingsLocal();
@@ -982,7 +1043,7 @@ if ('serviceWorker' in navigator) {
 
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('./sw.js?v=0.3', {
+      const registration = await navigator.serviceWorker.register('./sw.js?v=0.4', {
         updateViaCache: 'none'
       });
       await registration.update();

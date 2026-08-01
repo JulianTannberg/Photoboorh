@@ -972,7 +972,24 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.warn));
+  let serviceWorkerReloaded = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (serviceWorkerReloaded) return;
+    serviceWorkerReloaded = true;
+    window.location.reload();
+  });
+
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('./sw.js?v=0.3', {
+        updateViaCache: 'none'
+      });
+      await registration.update();
+    } catch (error) {
+      console.warn('Service Worker konnte nicht aktualisiert werden:', error);
+    }
+  });
 }
 
 (async function init() {

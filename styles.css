@@ -154,3 +154,5 @@ body.kiosk-mode .settings-button { display: none !important; }
   padding: 24px;
 }
 .fullscreen-recovery button { width: min(520px, 90vw); min-height: 88px; font-size: clamp(1.3rem, 5vw, 2.4rem); }
+
+.app-version { margin-top: .15rem; color: var(--muted); font-size: .8rem; }

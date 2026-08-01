@@ -56,6 +56,15 @@ const els = {
   backupWebhookUrl: $('backupWebhookUrl'),
   backupWebhookToken: $('backupWebhookToken'),
   saveSettingsButton: $('saveSettingsButton'),
+  kioskPinInput: $('kioskPinInput'),
+  startKioskButton: $('startKioskButton'),
+  unlockDialog: $('unlockDialog'),
+  unlockForm: $('unlockForm'),
+  unlockPinInput: $('unlockPinInput'),
+  unlockMessage: $('unlockMessage'),
+  unlockButton: $('unlockButton'),
+  fullscreenRecovery: $('fullscreenRecovery'),
+  resumeFullscreenButton: $('resumeFullscreenButton'),
   printArea: $('printArea'),
   printImage: $('printImage')
 };
@@ -77,7 +86,8 @@ const DEFAULT_SETTINGS = {
   emailWebhookToken: '',
   backupEnabled: false,
   backupWebhookUrl: '',
-  backupWebhookToken: ''
+  backupWebhookToken: '',
+  kioskPinHash: ''
 };
 
 let settings = loadSettings();
@@ -91,6 +101,9 @@ let cameraOverlayObjectUrl = '';
 let wakeLock = null;
 let audioContext = null;
 let uploadInProgress = false;
+let kioskActive = localStorage.getItem('chaosCrewKioskActive') === 'true';
+let unlockHoldTimer = null;
+let kioskWasFullscreen = false;
 
 function loadSettings() {
   try {
@@ -119,6 +132,79 @@ function makeId() {
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function hashPin(pin) {
+  const data = new TextEncoder().encode(pin);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('');
+}
+
+function validPin(pin) {
+  return /^\d{4,8}$/.test(pin);
+}
+
+function applyKioskState() {
+  document.body.classList.toggle('kiosk-mode', kioskActive);
+  els.fullscreenRecovery.classList.add('hidden');
+}
+
+async function enterFullscreen() {
+  if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  } catch {
+    try {
+      await document.documentElement.requestFullscreen();
+    } catch (error) {
+      console.warn('Vollbild konnte nicht gestartet werden:', error);
+    }
+  }
+  kioskWasFullscreen = Boolean(document.fullscreenElement);
+}
+
+async function exitFullscreen() {
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
+  } catch (error) {
+    console.warn('Vollbild konnte nicht beendet werden:', error);
+  }
+}
+
+async function activateKioskMode() {
+  kioskActive = true;
+  localStorage.setItem('chaosCrewKioskActive', 'true');
+  applyKioskState();
+  if (els.settingsDialog.open) els.settingsDialog.close();
+  await enterFullscreen();
+  await requestWakeLock();
+}
+
+async function deactivateKioskMode() {
+  kioskActive = false;
+  kioskWasFullscreen = false;
+  localStorage.removeItem('chaosCrewKioskActive');
+  applyKioskState();
+  await exitFullscreen();
+}
+
+function openUnlockDialog() {
+  if (!kioskActive || els.unlockDialog.open) return;
+  els.unlockPinInput.value = '';
+  els.unlockMessage.textContent = '';
+  els.unlockDialog.showModal();
+  setTimeout(() => els.unlockPinInput.focus(), 50);
+}
+
+function beginUnlockHold(event) {
+  if (!kioskActive || event.clientX > 90 || event.clientY > 90 || els.unlockDialog.open) return;
+  clearTimeout(unlockHoldTimer);
+  unlockHoldTimer = setTimeout(openUnlockDialog, 4000);
+}
+
+function cancelUnlockHold() {
+  clearTimeout(unlockHoldTimer);
+  unlockHoldTimer = null;
 }
 
 function openDb() {
@@ -215,6 +301,8 @@ function applySettingsToForm() {
   els.backupEnabled.checked = Boolean(settings.backupEnabled);
   els.backupWebhookUrl.value = settings.backupWebhookUrl;
   els.backupWebhookToken.value = settings.backupWebhookToken;
+  els.kioskPinInput.value = '';
+  els.kioskPinInput.placeholder = settings.kioskPinHash ? 'PIN ist gesetzt – leer lassen zum Beibehalten' : 'PIN festlegen (4–8 Ziffern)';
   toggleCustomOverlayFields();
   refreshOverlayNames();
 }
@@ -237,11 +325,15 @@ function readSettingsFromForm() {
     emailWebhookToken: els.emailWebhookToken.value.trim(),
     backupEnabled: els.backupEnabled.checked,
     backupWebhookUrl: els.backupWebhookUrl.value.trim(),
-    backupWebhookToken: els.backupWebhookToken.value.trim()
+    backupWebhookToken: els.backupWebhookToken.value.trim(),
+    kioskPinHash: settings.kioskPinHash || ''
   };
 }
 
-function validateSettings(candidate) {
+function validateSettings(candidate, newPin = '') {
+  if (newPin && !validPin(newPin)) {
+    return 'Die PIN muss aus 4 bis 8 Ziffern bestehen.';
+  }
   if ((candidate.qrEnabled || candidate.emailEnabled) && !candidate.uploadEnabled && !candidate.emailWebhookUrl) {
     return 'Für QR-Code und direkten Link sollte der Online-Upload aktiviert sein. Teilen per Datei funktioniert trotzdem.';
   }
@@ -648,6 +740,7 @@ async function showResult(record) {
 }
 
 async function beginSession() {
+  if (kioskActive) await enterFullscreen();
   els.startButton.disabled = true;
   clearResultTimer();
   showScreen(els.cameraScreen);
@@ -755,21 +848,80 @@ function printPhoto() {
 }
 
 function openSettings() {
+  if (kioskActive) return;
   applySettingsToForm();
   els.settingsMessage.textContent = '';
   els.settingsDialog.showModal();
 }
 
+async function buildSettingsCandidate() {
+  const candidate = readSettingsFromForm();
+  const newPin = els.kioskPinInput.value.trim();
+  const warning = validateSettings(candidate, newPin);
+  if (warning) return { candidate, newPin, warning };
+  if (newPin) candidate.kioskPinHash = await hashPin(newPin);
+  return { candidate, newPin, warning: '' };
+}
+
 async function saveSettingsFromDialog(event) {
   event.preventDefault();
-  const candidate = readSettingsFromForm();
-  const warning = validateSettings(candidate);
+  const { candidate, warning } = await buildSettingsCandidate();
+  if (warning) {
+    els.settingsMessage.textContent = warning;
+    return;
+  }
   settings = candidate;
   saveSettingsLocal();
-  els.settingsMessage.textContent = warning || 'Gespeichert.';
+  els.kioskPinInput.value = '';
+  els.settingsMessage.textContent = 'Gespeichert.';
   await updateQueueInfo();
-  setTimeout(() => els.settingsDialog.close(), warning ? 1000 : 300);
+  setTimeout(() => els.settingsDialog.close(), 300);
   processUploadQueue();
+}
+
+async function startKioskModeFromSettings() {
+  const candidate = readSettingsFromForm();
+  const newPin = els.kioskPinInput.value.trim();
+  const warning = validateSettings(candidate, newPin);
+  if (warning) {
+    els.settingsMessage.textContent = warning;
+    return;
+  }
+  if (!newPin && !candidate.kioskPinHash) {
+    els.settingsMessage.textContent = 'Bitte zuerst eine PIN mit 4 bis 8 Ziffern festlegen.';
+    return;
+  }
+
+  // Vollbild muss direkt aus dem Tastendruck heraus angefordert werden.
+  kioskActive = true;
+  localStorage.setItem('chaosCrewKioskActive', 'true');
+  applyKioskState();
+  if (els.settingsDialog.open) els.settingsDialog.close();
+  await enterFullscreen();
+
+  if (newPin) candidate.kioskPinHash = await hashPin(newPin);
+  settings = candidate;
+  saveSettingsLocal();
+  await requestWakeLock();
+  await updateQueueInfo();
+}
+
+async function unlockKiosk(event) {
+  event.preventDefault();
+  const pin = els.unlockPinInput.value.trim();
+  if (!validPin(pin)) {
+    els.unlockMessage.textContent = 'Bitte die 4- bis 8-stellige PIN eingeben.';
+    return;
+  }
+  const enteredHash = await hashPin(pin);
+  if (!settings.kioskPinHash || enteredHash !== settings.kioskPinHash) {
+    els.unlockMessage.textContent = 'PIN ist nicht richtig.';
+    els.unlockPinInput.select();
+    return;
+  }
+  els.unlockDialog.close();
+  await deactivateKioskMode();
+  openSettings();
 }
 
 els.startButton.addEventListener('click', beginSession);
@@ -778,6 +930,15 @@ els.overlayMode.addEventListener('change', toggleCustomOverlayFields);
 els.overlayPortraitFile.addEventListener('change', () => storeOverlayFile(els.overlayPortraitFile, 'overlayPortrait', els.overlayPortraitName));
 els.overlayLandscapeFile.addEventListener('change', () => storeOverlayFile(els.overlayLandscapeFile, 'overlayLandscape', els.overlayLandscapeName));
 els.saveSettingsButton.addEventListener('click', saveSettingsFromDialog);
+els.startKioskButton.addEventListener('click', startKioskModeFromSettings);
+els.unlockButton.addEventListener('click', unlockKiosk);
+els.resumeFullscreenButton.addEventListener('click', enterFullscreen);
+document.addEventListener('pointerdown', beginUnlockHold);
+document.addEventListener('pointerup', cancelUnlockHold);
+document.addEventListener('pointercancel', cancelUnlockHold);
+document.addEventListener('pointermove', (event) => {
+  if (event.clientX > 100 || event.clientY > 100) cancelUnlockHold();
+});
 els.retryUploadsButton.addEventListener('click', async () => {
   settings = readSettingsFromForm();
   saveSettingsLocal();
@@ -797,12 +958,29 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && els.cameraScreen.classList.contains('active')) requestWakeLock();
 });
+document.addEventListener('fullscreenchange', () => {
+  if (!kioskActive) {
+    els.fullscreenRecovery.classList.add('hidden');
+    return;
+  }
+  if (document.fullscreenElement) {
+    kioskWasFullscreen = true;
+    els.fullscreenRecovery.classList.add('hidden');
+  } else if (kioskWasFullscreen) {
+    els.fullscreenRecovery.classList.remove('hidden');
+  }
+});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.warn));
 }
 
 (async function init() {
+  if (kioskActive && !settings.kioskPinHash) {
+    kioskActive = false;
+    localStorage.removeItem('chaosCrewKioskActive');
+  }
+  applyKioskState();
   applySettingsToForm();
   await openDb();
   await cleanupOldPhotos();

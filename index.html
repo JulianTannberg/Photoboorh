@@ -119,6 +119,15 @@
       </section>
 
       <section class="settings-section">
+        <h3>Fotobox-Modus und PIN</h3>
+        <p class="settings-help">Im Fotobox-Modus läuft die App im Vollbild. Das Zahnrad wird ausgeblendet. Zum Entsperren links oben 4 Sekunden gedrückt halten und anschließend die PIN eingeben.</p>
+        <label>Neue PIN (4–8 Ziffern)
+          <input id="kioskPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="PIN festlegen oder ändern">
+        </label>
+        <button id="startKioskButton" class="primary-button" type="button">Fotobox-Modus starten</button>
+      </section>
+
+      <section class="settings-section">
         <h3>Online-Upload und Warteschlange</h3>
         <label class="check-row"><input id="uploadEnabled" type="checkbox"> Fotos zu Supabase hochladen</label>
         <label>Supabase-Projekt-URL
@@ -161,6 +170,23 @@
       </div>
     </form>
   </dialog>
+
+  <dialog id="unlockDialog" class="unlock-dialog">
+    <form method="dialog" id="unlockForm">
+      <h2>Fotobox entsperren</h2>
+      <label for="unlockPinInput">PIN</label>
+      <input id="unlockPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+      <div id="unlockMessage" class="settings-message"></div>
+      <div class="dialog-actions static-actions">
+        <button value="cancel" class="secondary-button">Abbrechen</button>
+        <button id="unlockButton" value="default" class="primary-button">Entsperren</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="fullscreenRecovery" class="fullscreen-recovery hidden" aria-live="polite">
+    <button id="resumeFullscreenButton" class="primary-button" type="button">Vollbild fortsetzen</button>
+  </div>
 
   <div id="printArea" aria-hidden="true"><img id="printImage" alt=""></div>
 

@@ -117,3 +117,40 @@ button { cursor: pointer; }
   #printArea img { width: 100%; height: 100%; object-fit: contain; }
   @page { size: 10cm 15cm; margin: 0; }
 }
+
+/* Fotobox-/Kiosk-Modus */
+body.kiosk-mode .settings-button { display: none !important; }
+.settings-help { margin: 0; color: var(--muted); line-height: 1.45; }
+.unlock-dialog {
+  width: min(420px, 92vw);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #070707;
+  color: #fff;
+  padding: 0;
+}
+.unlock-dialog::backdrop { background: rgba(0,0,0,.88); }
+.unlock-dialog form { padding: 22px; display: grid; gap: 14px; }
+.unlock-dialog h2 { margin: 0; }
+.unlock-dialog input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #121212;
+  color: #fff;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 1.35rem;
+  letter-spacing: .18em;
+  text-align: center;
+}
+.static-actions { position: static; bottom: auto; padding-top: 4px; }
+.fullscreen-recovery {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #000;
+  padding: 24px;
+}
+.fullscreen-recovery button { width: min(520px, 90vw); min-height: 88px; font-size: clamp(1.3rem, 5vw, 2.4rem); }

@@ -87,9 +87,14 @@
     .result-panel{background:#111;border:1px solid #333;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
     .result-title{font-size:28px;font-weight:850;margin:0}
     .upload-state{color:#d7d7d7;min-height:24px}
-    .qr-block{display:grid;justify-items:center;gap:8px;padding:10px;background:#fff;border-radius:18px;color:#000}
-    .qr-block img{width:min(200px,100%);aspect-ratio:1;object-fit:contain}
-    .photo-link{color:#000;font-weight:700;word-break:break-all;font-size:13px}
+    .qr-modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.82);backdrop-filter:blur(8px)}
+    .qr-modal-card{width:min(460px,92vw);background:#111;border:1px solid #444;border-radius:28px;padding:24px;display:grid;justify-items:center;gap:14px;box-shadow:0 28px 90px rgba(0,0,0,.65);text-align:center}
+    .qr-modal-card h2{margin:0;font-size:30px}
+    .qr-modal-card p{margin:0;color:#ccc;font-size:16px}
+    .qr-modal-card img{width:min(320px,76vw);aspect-ratio:1;object-fit:contain;background:#fff;border-radius:18px;padding:10px}
+    .qr-modal-card .photo-link{color:#fff;font-weight:750;word-break:break-all;font-size:14px}
+    .qr-close{width:100%;min-height:56px;border:0;border-radius:16px;background:#fff;color:#000;font-size:18px;font-weight:850}
+    .action-button:disabled{opacity:.48;cursor:not-allowed}
     .result-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
     .action-button{min-height:64px;border:1px solid #444;border-radius:17px;background:#1c1c1c;color:#fff;font-size:18px;font-weight:760;padding:10px}
     .action-button.primary{background:#fff;color:#000;border-color:#fff;grid-column:1/-1;font-size:21px}
@@ -144,9 +149,6 @@
       .result-actions{grid-template-columns:repeat(3,1fr)}
       .action-button{min-height:50px;font-size:15px}
       .action-button.primary{grid-column:auto}
-      .qr-block{position:absolute;right:28px;top:28px;width:145px;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-      .qr-block img{width:110px}
-      .photo-link{display:none}
     }
     @media (max-width:540px){
       .start-screen{padding-left:18px;padding-right:18px}
@@ -198,10 +200,6 @@
       <div class="result-shell">
         <div class="result-photo-wrap">
           <img id="resultPhoto" alt="Aufgenommenes Fotobox-Foto">
-          <div id="qrBlock" class="qr-block hidden">
-            <img id="qrImage" alt="QR-Code zum Foto">
-            <a id="photoLink" class="photo-link" href="#" target="_blank" rel="noopener">Foto öffnen</a>
-          </div>
         </div>
         <aside class="result-panel">
           <h2 class="result-title">Euer Foto ist fertig ✦</h2>
@@ -214,6 +212,7 @@
             <button id="shareButton" class="action-button" type="button">↗ Teilen</button>
             <button id="saveButton" class="action-button" type="button">↓ Speichern</button>
             <button id="emailButton" class="action-button" type="button">✉ E-Mail</button>
+            <button id="qrButton" class="action-button" type="button" disabled>▦ QR-Code</button>
             <button id="printButton" class="action-button" type="button">▣ Drucken</button>
             <button id="nextButton" class="action-button primary" type="button">Weiter</button>
           </div>
@@ -223,9 +222,19 @@
     </section>
   </main>
 
+  <div id="qrModal" class="qr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="qr-modal-card">
+      <h2 id="qrModalTitle">Foto aufs Handy ✦</h2>
+      <p>QR-Code scannen und das Foto direkt öffnen.</p>
+      <img id="qrImage" alt="QR-Code zum Foto">
+      <a id="photoLink" class="photo-link" href="#" target="_blank" rel="noopener">Foto öffnen</a>
+      <button id="qrCloseButton" class="qr-close" type="button">Zurück zum Foto</button>
+    </div>
+  </div>
+
   <dialog id="settingsDialog">
     <form id="settingsForm" class="settings-form" method="dialog">
-      <div class="settings-head"><h2>Fotobox-Einstellungen</h2><button id="closeSettingsButton" class="close-btn" type="button">×</button></div>
+      <div class="settings-head"><div><h2>Fotobox-Einstellungen</h2><div style="color:#888;font-size:13px;margin-top:-8px">Version 2.4 · Upload wie in der funktionierenden Originalfassung</div></div><button id="closeSettingsButton" class="close-btn" type="button">×</button></div>
 
       <section class="settings-section">
         <h3>Ablauf</h3>
@@ -264,7 +273,7 @@
         <h3>Online-Upload / Supabase</h3>
         <label class="check-row"><input id="uploadEnabled" type="checkbox"> Fotos online hochladen</label>
         <label>Supabase-URL<input id="supabaseUrl" type="url" placeholder="https://…supabase.co"></label>
-        <label>Supabase Anon Key<input id="supabaseAnonKey" type="password" autocomplete="off"></label>
+        <label>Supabase Publishable Key / Anon Key<input id="supabaseAnonKey" type="password" autocomplete="off"></label>
         <label>Bucket<input id="supabaseBucket" type="text" value="Photobooth"></label>
         <button id="retryUploadsButton" type="button">Warteschlange erneut versuchen</button>
         <div id="queueInfo" class="file-note">Warteschlange: 0</div>
@@ -300,8 +309,8 @@
     startButton:$('startButton'), startStatus:$('startStatus'), settingsButton:$('settingsButton'),
     promptCard:$('promptCard'), promptKicker:$('promptKicker'), promptTitle:$('promptTitle'), promptSub:$('promptSub'),
     cameraFrame:$('cameraFrame'), cameraVideo:$('cameraVideo'), cameraOverlay:$('cameraOverlay'), builtinPreview:$('builtinPreview'), countdown:$('countdown'), cameraHint:$('cameraHint'), flash:$('flash'),
-    resultPhoto:$('resultPhoto'), uploadState:$('uploadState'), qrBlock:$('qrBlock'), qrImage:$('qrImage'), photoLink:$('photoLink'),
-    shareButton:$('shareButton'), saveButton:$('saveButton'), emailButton:$('emailButton'), printButton:$('printButton'), nextButton:$('nextButton'), returnTimer:$('returnTimer'),
+    resultPhoto:$('resultPhoto'), uploadState:$('uploadState'), qrModal:$('qrModal'), qrImage:$('qrImage'), photoLink:$('photoLink'), qrCloseButton:$('qrCloseButton'),
+    shareButton:$('shareButton'), saveButton:$('saveButton'), emailButton:$('emailButton'), qrButton:$('qrButton'), printButton:$('printButton'), nextButton:$('nextButton'), returnTimer:$('returnTimer'),
     emailBlock:$('emailBlock'), emailInput:$('emailInput'), emailSendButton:$('emailSendButton'), emailCancelButton:$('emailCancelButton'),
     settingsDialog:$('settingsDialog'), settingsForm:$('settingsForm'), closeSettingsButton:$('closeSettingsButton'), cancelSettingsButton:$('cancelSettingsButton'), saveSettingsButton:$('saveSettingsButton'), settingsMessage:$('settingsMessage'),
     countdownSeconds:$('countdownSeconds'), resultSeconds:$('resultSeconds'), beepEnabled:$('beepEnabled'), promptAudioEnabled:$('promptAudioEnabled'), overlayMode:$('overlayMode'),
@@ -353,6 +362,7 @@
   let wakeLock = null;
   let audioContext = null;
   let uploadInProgress = false;
+  let lastUploadError = '';
   let lastPromptIndex = -1;
 
   function loadSettings(){
@@ -529,37 +539,100 @@
   async function savePhotoRecord(blob){ const id=makeId(); const record={id,blob,createdAt:Date.now(),status:'pending',path:'',url:''}; await dbPut('photos',record); await updateQueueInfo(); return record; }
 
   function supabaseConfigured(){return !!(settings.supabaseUrl&&settings.supabaseAnonKey&&settings.supabaseBucket);}
-  function photoPath(record){const d=new Date(record.createdAt);const day=d.toISOString().slice(0,10);return `photos/${day}/${record.id}.jpg`;}
+  function photoPath(record){const d=new Date(record.createdAt);const day=d.toISOString().slice(0,10);return `${day}/${record.id}.jpg`;}
   async function uploadOne(record){
     if(!supabaseConfigured())throw new Error('Supabase ist nicht eingerichtet.');
-    const path=record.path||photoPath(record); const endpoint=`${settings.supabaseUrl}/storage/v1/object/${encodeURIComponent(settings.supabaseBucket)}/${path.split('/').map(encodeURIComponent).join('/')}`;
-    const res=await fetch(endpoint,{method:'POST',headers:{apikey:settings.supabaseAnonKey,Authorization:`Bearer ${settings.supabaseAnonKey}`,'Content-Type':'image/jpeg','x-upsert':'true'},body:record.blob});
-    if(!res.ok){const txt=await res.text().catch(()=>res.statusText);throw new Error(`Upload fehlgeschlagen (${res.status}): ${txt}`);}
-    const url=`${settings.supabaseUrl}/storage/v1/object/public/${encodeURIComponent(settings.supabaseBucket)}/${path.split('/').map(encodeURIComponent).join('/')}`;
-    const updated={...record,path,url,status:'uploaded',uploadedAt:Date.now()}; await dbPut('photos',updated);
+    if(!(record?.blob instanceof Blob) || !record.blob.size){
+      lastUploadError='Lokales Foto ist nicht mehr vollständig im Gerätespeicher vorhanden.';
+      throw new Error(lastUploadError);
+    }
+    const path=record.path||photoPath(record);
+    const encodedPath=path.split('/').map(encodeURIComponent).join('/');
+    const bucket=encodeURIComponent(settings.supabaseBucket);
+    const endpoint=`${settings.supabaseUrl}/storage/v1/object/${bucket}/${encodedPath}`;
+    const url=`${settings.supabaseUrl}/storage/v1/object/public/${bucket}/${encodedPath}`;
+
+    // WICHTIG: Das ist bewusst wieder derselbe Authentifizierungsweg wie in
+    // der nachweislich funktionierenden Originalfassung: nur der API-Key im
+    // apikey-Header. Das funktioniert sowohl mit sb_publishable_... als auch
+    // mit dem älteren anon-Key. Ein Publishable Key ist kein Bearer-JWT.
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    let res;
+    try{
+      res=await fetch(endpoint,{
+        method:'POST',
+        headers:{
+          apikey:settings.supabaseAnonKey,
+          'Content-Type':record.blob.type||'image/jpeg',
+          'x-upsert':'false'
+        },
+        body:record.blob,
+        signal:controller.signal
+      });
+    }catch(error){
+      if(error?.name==='AbortError') lastUploadError='Upload abgebrochen: Supabase antwortet nach 15 Sekunden nicht.';
+      else lastUploadError=`Upload-Verbindung fehlgeschlagen: ${error?.message||String(error)}`;
+      throw new Error(lastUploadError);
+    }finally{clearTimeout(timeout);}
+
+    if(!res.ok){
+      const txt=await res.text().catch(()=>res.statusText||'Unbekannter Fehler');
+      if((res.status===400||res.status===409)&&/already exists|resource already exists|duplicate/i.test(txt)){
+        const updated={...record,path,url,status:'uploaded',uploadedAt:Date.now()};
+        await dbPut('photos',updated);
+        lastUploadError='';
+        return updated;
+      }
+      lastUploadError=`Upload fehlgeschlagen (${res.status}): ${txt}`;
+      throw new Error(lastUploadError);
+    }
+
+    lastUploadError='';
+    const updated={...record,path,url,status:'uploaded',uploadedAt:Date.now()};
+    await dbPut('photos',updated);
     if(settings.backupEnabled&&settings.backupWebhookUrl){postWebhook(settings.backupWebhookUrl,settings.backupWebhookToken,{photoUrl:url,photoId:record.id,createdAt:record.createdAt}).catch(()=>{});}
     return updated;
   }
   async function processUploadQueue(){
     if(uploadInProgress||!settings.uploadEnabled||!supabaseConfigured()||!navigator.onLine)return;
     uploadInProgress=true;
-    try{const photos=await dbGetAll('photos');for(const p of photos.filter((x)=>x.status!=='uploaded').sort((a,b)=>a.createdAt-b.createdAt)){try{await uploadOne(p);}catch(e){console.warn(e);break;}}}
+    try{const photos=await dbGetAll('photos');for(const p of photos.filter((x)=>x.status!=='uploaded').sort((a,b)=>a.createdAt-b.createdAt)){try{await uploadOne(p);}catch(e){lastUploadError=e?.message||String(e);console.warn(e);break;}}}
     finally{uploadInProgress=false;updateQueueInfo();}
   }
   async function postWebhook(url,token,payload){const headers={'Content-Type':'application/json'};if(token)headers.Authorization=`Bearer ${token}`;const r=await fetch(url,{method:'POST',headers,body:JSON.stringify(payload)});if(!r.ok)throw new Error(`Webhook ${r.status}`);return r;}
 
   function setQrUrl(url){
     currentUploadedUrl=url||'';
-    if(!url||!settings.qrEnabled){els.qrBlock.classList.add('hidden');els.qrImage.removeAttribute('src');els.photoLink.removeAttribute('href');return;}
-    els.qrImage.src=`https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=8&data=${encodeURIComponent(url)}`; els.photoLink.href=url; els.photoLink.textContent='Foto öffnen'; els.qrBlock.classList.remove('hidden');
+    els.qrModal.classList.add('hidden');
+    if(!url||!settings.qrEnabled){
+      els.qrButton.disabled=true;
+      els.qrImage.removeAttribute('src');
+      els.photoLink.removeAttribute('href');
+      return;
+    }
+    els.qrImage.src=`https://api.qrserver.com/v1/create-qr-code/?size=420x420&margin=10&data=${encodeURIComponent(url)}`;
+    els.photoLink.href=url;
+    els.photoLink.textContent='Foto öffnen';
+    els.qrButton.disabled=false;
   }
+  function openQrCode(){
+    clearResultTimer();
+    if(!currentUploadedUrl||!settings.qrEnabled){
+      els.uploadState.textContent='QR-Code ist verfügbar, sobald das Foto hochgeladen wurde.';
+      startResultTimer();
+      return;
+    }
+    els.qrModal.classList.remove('hidden');
+  }
+  function closeQrCode(){els.qrModal.classList.add('hidden');startResultTimer();}
   function clearResultTimer(){if(resultTimerId){clearInterval(resultTimerId);resultTimerId=null;}els.returnTimer.textContent='';}
   function startResultTimer(){
     clearResultTimer(); const seconds=Number(settings.resultSeconds)||0; if(!seconds)return;
     resultTimerEnd=Date.now()+seconds*1000;
     const tick=()=>{const left=Math.max(0,Math.ceil((resultTimerEnd-Date.now())/1000));els.returnTimer.textContent=left?`Zurück zum Start in ${left} s`:'';if(left<=0){clearResultTimer();resetToStart();}}; tick(); resultTimerId=setInterval(tick,250);
   }
-  function updateResultButtons(){els.shareButton.classList.toggle('hidden',!settings.shareEnabled);els.emailButton.classList.toggle('hidden',!settings.emailEnabled);els.printButton.classList.toggle('hidden',!settings.printEnabled);}
+  function updateResultButtons(){els.shareButton.classList.toggle('hidden',!settings.shareEnabled);els.emailButton.classList.toggle('hidden',!settings.emailEnabled);els.qrButton.classList.toggle('hidden',!settings.qrEnabled);els.printButton.classList.toggle('hidden',!settings.printEnabled);}
   async function prepareResultDistribution(record){
     updateResultButtons(); els.emailBlock.classList.add('hidden'); currentUploadedUrl=record.url||'';
     if(!settings.uploadEnabled){els.uploadState.textContent='Foto lokal gespeichert';setQrUrl('');startResultTimer();return;}
@@ -586,7 +659,7 @@
     finally{els.startButton.disabled=false;}
   }
   function resetToStart(){
-    clearResultTimer(); stopCamera(); setQrUrl(''); currentUploadedUrl=''; currentPhoto=null; els.resultPhoto.removeAttribute('src');els.printImage.removeAttribute('src');els.emailBlock.classList.add('hidden');
+    clearResultTimer(); stopCamera(); setQrUrl(''); currentUploadedUrl=''; currentPhoto=null; els.resultPhoto.removeAttribute('src');els.printImage.removeAttribute('src');els.emailBlock.classList.add('hidden');els.qrModal.classList.add('hidden');
     if(currentPhotoUrl){URL.revokeObjectURL(currentPhotoUrl);currentPhotoUrl='';} showScreen(els.startScreen); updateQueueInfo(); processUploadQueue();
   }
 
@@ -612,14 +685,15 @@
   els.settingsButton.addEventListener('click',openSettings);
   els.closeSettingsButton.addEventListener('click',()=>els.settingsDialog.close()); els.cancelSettingsButton.addEventListener('click',()=>els.settingsDialog.close()); els.settingsForm.addEventListener('submit',saveSettingsFromDialog);
   els.overlayMode.addEventListener('change',toggleCustomOverlayFields); els.overlayPortraitFile.addEventListener('change',()=>storeOverlayFile(els.overlayPortraitFile,'overlayPortrait',els.overlayPortraitName)); els.overlayLandscapeFile.addEventListener('change',()=>storeOverlayFile(els.overlayLandscapeFile,'overlayLandscape',els.overlayLandscapeName));
-  els.retryUploadsButton.addEventListener('click',async()=>{settings=readSettingsFromForm();saveSettingsLocal();els.settingsMessage.textContent=navigator.onLine?'Upload wird erneut versucht …':'Noch offline – Warteschlange bleibt erhalten.';await processUploadQueue();await updateQueueInfo();});
-  els.shareButton.addEventListener('click',sharePhoto); els.saveButton.addEventListener('click',()=>{clearResultTimer();downloadPhoto();setTimeout(startResultTimer,400);}); els.emailButton.addEventListener('click',openEmail); els.emailSendButton.addEventListener('click',sendEmail); els.emailCancelButton.addEventListener('click',()=>{els.emailBlock.classList.add('hidden');startResultTimer();}); els.printButton.addEventListener('click',printPhoto); els.nextButton.addEventListener('click',resetToStart);
+  els.retryUploadsButton.addEventListener('click',async()=>{settings=readSettingsFromForm();saveSettingsLocal();lastUploadError='';els.settingsMessage.textContent=navigator.onLine?'Upload wird erneut versucht …':'Noch offline – Warteschlange bleibt erhalten.';await processUploadQueue();await updateQueueInfo();if(navigator.onLine){els.settingsMessage.textContent=lastUploadError?lastUploadError:'Upload erfolgreich – Warteschlange wurde verarbeitet.';}});
+  els.shareButton.addEventListener('click',sharePhoto); els.saveButton.addEventListener('click',()=>{clearResultTimer();downloadPhoto();setTimeout(startResultTimer,400);}); els.emailButton.addEventListener('click',openEmail); els.emailSendButton.addEventListener('click',sendEmail); els.emailCancelButton.addEventListener('click',()=>{els.emailBlock.classList.add('hidden');startResultTimer();}); els.qrButton.addEventListener('click',openQrCode); els.qrCloseButton.addEventListener('click',closeQrCode); els.qrModal.addEventListener('click',(e)=>{if(e.target===els.qrModal)closeQrCode();}); els.printButton.addEventListener('click',printPhoto); els.nextButton.addEventListener('click',resetToStart);
   window.addEventListener('online',()=>{updateQueueInfo();processUploadQueue();}); window.addEventListener('offline',updateQueueInfo);
   window.addEventListener('resize',()=>{if(els.cameraScreen.classList.contains('active'))updateCameraLayout();});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wakeLock===null&&els.cameraScreen.classList.contains('active'))requestWakeLock();});
   window.addEventListener('beforeunload',()=>{stopCamera();if(currentPhotoUrl)URL.revokeObjectURL(currentPhotoUrl);if(cameraOverlayObjectUrl)URL.revokeObjectURL(cameraOverlayObjectUrl);});
 
   updateQueueInfo(); cleanupOldPhotos(); processUploadQueue(); updateResultButtons();
+  if('serviceWorker' in navigator && location.protocol==='https:'){navigator.serviceWorker.register('./sw.js?v=24').catch(()=>{});}
   </script>
 </body>
 </html>

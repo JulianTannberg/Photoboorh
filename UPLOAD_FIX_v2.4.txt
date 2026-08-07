@@ -1,0 +1,13 @@
+Chaos-Crew-Fotobox v2.4 – Upload zurück auf funktionierende Original-Logik
+
+- Upload-Authentifizierung wieder exakt wie in der funktionierenden Fassung:
+  apikey: <Publishable Key oder alter Anon Key>
+- KEIN Authorization: Bearer mehr.
+- x-upsert: false (INSERT-Policy reicht aus).
+- Speicherpfad wieder YYYY-MM-DD/<foto-id>.jpg.
+- 15-Sekunden-Timeout und konkrete Fehlermeldung bleiben erhalten.
+- Version 2.4 ist im Einstellungsfenster sichtbar, damit man sofort erkennt,
+  ob wirklich die neue Datei geladen wurde.
+- sw.js leert alte App-Caches bei Aktualisierung und lädt HTML netzwerkseitig frisch.
+- IndexedDB-Name und localStorage-Schlüssel bleiben unverändert; vorhandene
+  Warteschlange und Supabase-Einstellungen werden daher nicht absichtlich gelöscht.

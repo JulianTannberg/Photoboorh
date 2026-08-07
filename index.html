@@ -8,50 +8,186 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Chaos Crew Fotobox</title>
-  <link rel="manifest" href="manifest.webmanifest?v=0.7">
-  <link rel="icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=0.7">
+  <style>
+    :root{
+      --bg:#000;
+      --panel:#101010;
+      --panel2:#171717;
+      --text:#fff;
+      --muted:#bcbcbc;
+      --line:#3c3c3c;
+      --pink:#f2a8c5;
+      --pink2:#ffd6e5;
+      --safe-top:max(14px,env(safe-area-inset-top));
+      --safe-bottom:max(14px,env(safe-area-inset-bottom));
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+    button,input,select{font:inherit}
+    button{cursor:pointer}
+    .hidden{display:none!important}
+    .screen{position:fixed;inset:0;display:none;background:#000}
+    .screen.active{display:flex}
+    .icon-button{position:fixed;z-index:20;top:var(--safe-top);right:16px;width:48px;height:48px;border:1px solid #3f3f3f;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;font-size:23px;display:grid;place-items:center;backdrop-filter:blur(8px)}
+
+    /* START */
+    .start-screen{padding:calc(var(--safe-top) + 28px) 34px var(--safe-bottom);align-items:center;justify-content:center}
+    .start-layout{width:min(1100px,100%);height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:18px;text-align:center;align-items:center}
+    .start-title{font-size:clamp(42px,7vw,82px);line-height:.95;margin:0;font-weight:850;letter-spacing:-.04em}
+    .crew-art-wrap{min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+    .crew-art{display:block;max-width:min(720px,92vw);max-height:55vh;width:auto;height:auto;object-fit:contain}
+    .start-bottom{display:grid;gap:10px;justify-items:center;width:100%}
+    .start-button{width:min(620px,92vw);min-height:112px;border:0;border-radius:999px;background:#fff;color:#000;font-size:clamp(38px,7vw,66px);font-weight:900;letter-spacing:.04em;box-shadow:0 10px 34px rgba(255,255,255,.08)}
+    .start-button:active{transform:scale(.985)}
+    .start-help{margin:0;font-size:clamp(15px,2vw,22px);color:#e7e7e7}
+    .status-line{min-height:22px;color:var(--muted);font-size:clamp(13px,1.7vw,18px)}
+
+    /* PROMPT */
+    .prompt-screen{align-items:center;justify-content:center;padding:28px}
+    .prompt-card{position:relative;width:min(760px,94vw);min-height:min(520px,76vh);border:3px solid #fff;border-radius:28px;background:radial-gradient(circle at 50% 45%,#191919 0,#0b0b0b 65%,#050505 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:54px 32px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 24px 60px rgba(0,0,0,.5);animation:promptIn .55s cubic-bezier(.2,.8,.2,1) both}
+    .prompt-kicker{font-size:clamp(18px,3vw,28px);color:var(--pink2);text-transform:uppercase;letter-spacing:.18em;font-weight:800;margin-bottom:18px;animation:softPulse 1.4s ease-in-out infinite alternate}
+    .prompt-title{font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive;font-size:clamp(52px,10vw,108px);line-height:.95;margin:0;font-weight:850;transform:rotate(-2deg);text-shadow:0 5px 0 rgba(255,255,255,.02)}
+    .prompt-sub{display:inline-block;margin-top:30px;padding:13px 28px;background:var(--pink);color:#151515;font-family:Georgia,serif;font-style:italic;font-size:clamp(18px,3vw,30px);font-weight:750;transform:rotate(-1deg);clip-path:polygon(4% 8%,96% 0,92% 38%,100% 52%,91% 65%,95% 100%,4% 92%,8% 63%,0 52%,9% 37%)}
+    .doodle{position:absolute;font-family:"Segoe Print",cursive;color:#fff;opacity:.95;animation:floaty 1.8s ease-in-out infinite alternate}
+    .d1{left:7%;top:12%;font-size:52px;transform:rotate(-15deg)}
+    .d2{right:9%;top:14%;font-size:50px;transform:rotate(18deg);animation-delay:.2s}
+    .d3{left:12%;bottom:13%;font-size:44px;color:var(--pink);animation-delay:.35s}
+    .d4{right:12%;bottom:12%;font-size:48px;color:var(--pink);animation-delay:.5s}
+    .d5{left:50%;top:20%;font-size:34px;color:var(--pink);animation-delay:.65s}
+    @keyframes promptIn{from{opacity:0;transform:scale(.82) rotate(-2deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+    @keyframes floaty{from{translate:0 -5px;scale:.96}to{translate:0 7px;scale:1.06}}
+    @keyframes softPulse{from{opacity:.65}to{opacity:1}}
+
+    /* CAMERA */
+    .camera-screen{align-items:center;justify-content:center;padding:max(8px,var(--safe-top)) 10px max(8px,var(--safe-bottom))}
+    .camera-frame{position:relative;overflow:hidden;background:#111;box-shadow:0 0 0 2px #333;border-radius:18px;max-width:100%;max-height:100%}
+    .camera-frame.portrait-frame{aspect-ratio:3/4;height:min(96vh,100%)}
+    .camera-frame.landscape-frame{aspect-ratio:4/3;width:min(96vw,100%)}
+    .camera-frame video{width:100%;height:100%;display:block;object-fit:cover;background:#111}
+    .camera-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+    .builtin-preview{position:absolute;inset:18px;border:5px solid rgba(255,255,255,.9);border-radius:22px;pointer-events:none;display:none}
+    .builtin-preview::before{content:"Chaos Crew";position:absolute;left:24px;bottom:14px;font-family:"Segoe Print",cursive;font-size:clamp(24px,5vw,58px);font-weight:800;text-shadow:0 2px 8px #000}
+    .builtin-preview::after{content:"♡  ✦  ♡";position:absolute;right:24px;top:15px;font-size:clamp(24px,4vw,48px);letter-spacing:.12em;text-shadow:0 2px 8px #000}
+    .countdown{position:absolute;inset:0;display:grid;place-items:center;font-size:min(34vw,290px);font-weight:950;line-height:1;text-shadow:0 8px 35px rgba(0,0,0,.75);pointer-events:none}
+    .countdown:not(:empty)::before{content:"";position:absolute;width:min(36vw,310px);aspect-ratio:1;border:8px solid #fff;border-radius:50%;background:rgba(0,0,0,.16);backdrop-filter:blur(1px)}
+    .countdown span{position:relative;z-index:1}
+    .camera-hint{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:rgba(0,0,0,.68);border:1px solid rgba(255,255,255,.22);padding:10px 18px;border-radius:999px;font-size:17px;white-space:nowrap;backdrop-filter:blur(8px)}
+    .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+    .flash.fire{animation:flash .24s ease-out}
+    @keyframes flash{0%{opacity:0}28%{opacity:1}100%{opacity:0}}
+
+    /* RESULT */
+    .result-screen{padding:max(14px,var(--safe-top)) 18px max(14px,var(--safe-bottom));align-items:center;justify-content:center}
+    .result-shell{width:min(1320px,100%);height:min(900px,100%);display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;min-height:0}
+    .result-photo-wrap{position:relative;min-width:0;min-height:0;background:#090909;border:1px solid #2b2b2b;border-radius:26px;padding:16px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .result-photo-wrap::before,.result-photo-wrap::after{position:absolute;color:#fff;font-family:"Segoe Print",cursive;z-index:2;pointer-events:none}
+    .result-photo-wrap::before{content:"✦  ♡";left:25px;top:14px;font-size:42px;transform:rotate(-8deg)}
+    .result-photo-wrap::after{content:"♡";right:27px;bottom:12px;font-size:52px;transform:rotate(12deg)}
+    .result-photo-wrap img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border:5px solid #fff;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);transform:rotate(-.8deg)}
+    .result-panel{background:#111;border:1px solid #333;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+    .result-title{font-size:28px;font-weight:850;margin:0}
+    .upload-state{color:#d7d7d7;min-height:24px}
+    .qr-block{display:grid;justify-items:center;gap:8px;padding:10px;background:#fff;border-radius:18px;color:#000}
+    .qr-block img{width:min(200px,100%);aspect-ratio:1;object-fit:contain}
+    .photo-link{color:#000;font-weight:700;word-break:break-all;font-size:13px}
+    .result-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+    .action-button{min-height:64px;border:1px solid #444;border-radius:17px;background:#1c1c1c;color:#fff;font-size:18px;font-weight:760;padding:10px}
+    .action-button.primary{background:#fff;color:#000;border-color:#fff;grid-column:1/-1;font-size:21px}
+    .email-box{display:grid;gap:8px;background:#191919;border-radius:16px;padding:12px}
+    .email-box input{width:100%;height:48px;border-radius:12px;border:1px solid #555;background:#050505;color:#fff;padding:0 12px}
+    .email-box .send-row{display:flex;gap:8px}
+    .email-box button{flex:1;min-height:44px;border:0;border-radius:12px;background:#fff;color:#000;font-weight:800}
+    .return-timer{font-size:13px;color:#aaa;text-align:center;min-height:18px}
+
+    /* SETTINGS */
+    dialog{border:1px solid #444;border-radius:24px;background:#111;color:#fff;width:min(760px,94vw);max-height:88vh;padding:0;box-shadow:0 30px 90px rgba(0,0,0,.7)}
+    dialog::backdrop{background:rgba(0,0,0,.78);backdrop-filter:blur(5px)}
+    .settings-form{padding:22px;display:grid;gap:18px}
+    .settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#111;padding-bottom:10px;z-index:2}
+    .settings-head h2{margin:0;font-size:27px}
+    .close-btn{width:42px;height:42px;border:1px solid #444;border-radius:50%;background:#191919;color:#fff;font-size:22px}
+    .settings-section{display:grid;gap:10px;padding:14px;border:1px solid #323232;border-radius:18px;background:#151515}
+    .settings-section h3{margin:0 0 4px;font-size:18px}
+    .settings-section label{display:grid;gap:6px;color:#eee}
+    .settings-section select,.settings-section input[type="text"],.settings-section input[type="url"],.settings-section input[type="password"]{height:46px;border-radius:11px;border:1px solid #4a4a4a;background:#050505;color:#fff;padding:0 10px;width:100%}
+    .check-row{display:flex!important;align-items:center;gap:10px!important}
+    .check-row input{width:22px;height:22px}
+    .file-note{font-size:12px;color:#aaa}
+    .settings-message{min-height:22px;color:#f1c7d8}
+    .settings-actions{display:flex;gap:10px;position:sticky;bottom:0;background:#111;padding-top:10px}
+    .settings-actions button{flex:1;min-height:52px;border-radius:14px;border:1px solid #555;background:#222;color:#fff;font-weight:800}
+    .settings-actions .save-settings{background:#fff;color:#000;border-color:#fff}
+
+    .print-area{display:none}
+    @media print{
+      body>*:not(.print-area){display:none!important}
+      .print-area{display:block!important;position:fixed;inset:0;background:#fff}
+      .print-area img{width:100%;height:100%;object-fit:contain}
+    }
+
+    @media (orientation:landscape) and (max-height:760px){
+      .start-screen{padding:18px 32px}
+      .start-layout{grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);grid-template-rows:auto minmax(0,1fr);column-gap:40px;row-gap:8px;text-align:center}
+      .start-title{grid-column:1/-1;font-size:clamp(38px,7vh,68px)}
+      .crew-art-wrap{grid-column:1;grid-row:2;min-height:0;height:100%}
+      .crew-art{max-width:100%;max-height:78vh}
+      .start-bottom{grid-column:2;grid-row:2;align-self:center}
+      .start-button{width:min(520px,40vw);min-height:clamp(86px,18vh,132px);font-size:clamp(38px,9vh,72px)}
+      .start-help{font-size:clamp(13px,2.5vh,20px)}
+      .status-line{font-size:clamp(12px,2.1vh,16px)}
+      .prompt-card{min-height:82vh;width:min(900px,88vw);padding:36px}
+    }
+    @media (max-width:820px),(orientation:portrait){
+      .result-shell{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:100%;gap:12px}
+      .result-panel{max-height:38vh;padding:12px;border-radius:18px}
+      .result-title{font-size:22px}
+      .result-actions{grid-template-columns:repeat(3,1fr)}
+      .action-button{min-height:50px;font-size:15px}
+      .action-button.primary{grid-column:auto}
+      .qr-block{position:absolute;right:28px;top:28px;width:145px;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+      .qr-block img{width:110px}
+      .photo-link{display:none}
+    }
+    @media (max-width:540px){
+      .start-screen{padding-left:18px;padding-right:18px}
+      .crew-art{max-height:47vh}
+      .start-button{min-height:94px}
+      .result-actions{grid-template-columns:1fr 1fr}
+      .action-button.primary{grid-column:1/-1}
+      .result-panel{max-height:42vh}
+    }
+  </style>
 </head>
 <body>
-  <main id="app" aria-live="polite">
-    <section id="startScreen" class="screen start-screen active" aria-label="Fotobox starten">
-      <button id="settingsButton" class="icon-button settings-button" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button>
-      <div class="start-art" aria-hidden="true">
-        <img src="assets/chaos-crew.png" alt="">
-      </div>
-      <div id="attractLayer" class="attract-layer" aria-hidden="true">
-        <div id="attractBubble" class="attract-bubble">
-          <svg class="camera-icon" viewBox="0 0 120 90" aria-hidden="true">
-            <path d="M18 25h18l8-12h32l8 12h18c8 0 14 6 14 14v34c0 8-6 14-14 14H18C10 87 4 81 4 73V39c0-8 6-14 14-14Z"/>
-            <circle cx="60" cy="56" r="20"/><circle cx="60" cy="56" r="8"/>
-            <path d="M92 40h10"/>
-          </svg>
-          <span id="attractText">Mach ein Foto!</span>
+  <button id="settingsButton" class="icon-button" type="button" aria-label="Einstellungen">⚙</button>
+
+  <main>
+    <section id="startScreen" class="screen start-screen active" aria-label="Fotobox Start">
+      <div class="start-layout">
+        <h1 class="start-title">Chaos Crew</h1>
+        <div class="crew-art-wrap"><img class="crew-art" src="assets/chaos-crew-lineart.png" alt="Chaos Crew"></div>
+        <div class="start-bottom">
+          <button id="startButton" class="start-button" type="button">START</button>
+          <p class="start-help">Einmal tippen – dann geht’s los.</p>
+          <div id="startStatus" class="status-line">Bereit</div>
         </div>
       </div>
-      <div class="start-brand">
-        <h1>Chaos Crew</h1>
-        <div id="activeSessionLabel" class="session-badge">Album: Allgemein</div>
-      </div>
-      <div class="start-panel">
-        <button id="startButton" class="start-button" type="button">START</button>
-        <p id="startHintText">Einmal tippen – der Countdown beginnt sofort.</p>
-        <div id="startStatus" class="status-line">Bereit</div>
+    </section>
+
+    <section id="promptScreen" class="screen prompt-screen" aria-label="Fotohinweis">
+      <div id="promptCard" class="prompt-card">
+        <div class="doodle d1">♡</div><div class="doodle d2">✦</div><div class="doodle d3">≋</div><div class="doodle d4">♡</div><div class="doodle d5">✧</div>
+        <div id="promptKicker" class="prompt-kicker">Chaos Crew</div>
+        <h2 id="promptTitle" class="prompt-title">Bitte lächeln!</h2>
+        <div id="promptSub" class="prompt-sub">Der Spaß beginnt!</div>
       </div>
     </section>
 
     <section id="cameraScreen" class="screen camera-screen" aria-label="Kameravorschau">
       <div id="cameraFrame" class="camera-frame portrait-frame">
         <video id="cameraVideo" autoplay playsinline muted></video>
-        <img id="cameraOverlay" class="camera-overlay" alt="Gewählter Fotorahmen">
-        <div id="posePrompt" class="pose-prompt hidden" aria-live="assertive">
-          <svg class="pose-camera-icon" viewBox="0 0 120 90" aria-hidden="true">
-            <path d="M18 25h18l8-12h32l8 12h18c8 0 14 6 14 14v34c0 8-6 14-14 14H18C10 87 4 81 4 73V39c0-8 6-14 14-14Z"/>
-            <circle cx="60" cy="56" r="20"/><circle cx="60" cy="56" r="8"/>
-            <path d="M92 40h10"/>
-          </svg>
-          <div id="posePromptText">Bitte lächeln!</div>
-        </div>
+        <img id="cameraOverlay" class="camera-overlay hidden" alt="Fotorahmen">
+        <div id="builtinPreview" class="builtin-preview"></div>
         <div id="countdown" class="countdown" aria-live="assertive"></div>
         <div id="cameraHint" class="camera-hint">Kamera wird vorbereitet …</div>
         <div id="flash" class="flash"></div>
@@ -59,252 +195,431 @@
     </section>
 
     <section id="resultScreen" class="screen result-screen" aria-label="Aufgenommenes Foto">
-      <div class="result-photo-wrap">
-        <img id="resultPhoto" alt="Aufgenommenes Fotobox-Foto">
+      <div class="result-shell">
+        <div class="result-photo-wrap">
+          <img id="resultPhoto" alt="Aufgenommenes Fotobox-Foto">
+          <div id="qrBlock" class="qr-block hidden">
+            <img id="qrImage" alt="QR-Code zum Foto">
+            <a id="photoLink" class="photo-link" href="#" target="_blank" rel="noopener">Foto öffnen</a>
+          </div>
+        </div>
+        <aside class="result-panel">
+          <h2 class="result-title">Euer Foto ist fertig ✦</h2>
+          <div id="uploadState" class="upload-state">Foto gespeichert</div>
+          <div id="emailBlock" class="email-box hidden">
+            <input id="emailInput" type="email" inputmode="email" autocomplete="email" placeholder="E-Mail-Adresse">
+            <div class="send-row"><button id="emailSendButton" type="button">Senden</button><button id="emailCancelButton" type="button">Abbrechen</button></div>
+          </div>
+          <div class="result-actions">
+            <button id="shareButton" class="action-button" type="button">↗ Teilen</button>
+            <button id="saveButton" class="action-button" type="button">↓ Speichern</button>
+            <button id="emailButton" class="action-button" type="button">✉ E-Mail</button>
+            <button id="printButton" class="action-button" type="button">▣ Drucken</button>
+            <button id="nextButton" class="action-button primary" type="button">Weiter</button>
+          </div>
+          <div id="returnTimer" class="return-timer"></div>
+        </aside>
       </div>
-      <aside class="result-panel">
-        <div id="uploadState" class="upload-state">Foto gespeichert</div>
-        <div id="qrBlock" class="qr-block hidden">
-          <img id="qrImage" alt="QR-Code zum Herunterladen des Fotos">
-          <a id="photoLink" href="#" target="_blank" rel="noopener">Foto öffnen</a>
-        </div>
-        <div id="emailBlock" class="email-block hidden">
-          <label for="emailInput">E-Mail-Adresse</label>
-          <input id="emailInput" type="email" inputmode="email" autocomplete="email" placeholder="name@beispiel.de">
-          <button id="emailButton" class="secondary-button" type="button">Per E-Mail</button>
-        </div>
-        <div class="result-actions">
-          <button id="printButton" class="secondary-button hidden" type="button">Drucken</button>
-          <button id="shareButton" class="secondary-button" type="button">Teilen</button>
-          <button id="nextButton" class="primary-button" type="button">Weiter</button>
-        </div>
-        <div id="returnTimer" class="return-timer"></div>
-      </aside>
     </section>
   </main>
 
-
-  <div id="unlockHotspot" class="unlock-hotspot" aria-hidden="true"></div>
-  <div id="unlockHoldFeedback" class="unlock-hold-feedback hidden" aria-live="polite">
-    Weiter halten zum Entsperren …
-  </div>
-
-  <dialog id="settingsDialog" class="settings-dialog">
-    <form method="dialog" id="settingsForm">
-      <div class="dialog-head">
-        <div><h2>Einstellungen</h2><div class="app-version">Version 0.7</div></div>
-        <button class="icon-button" value="cancel" aria-label="Schließen">×</button>
-      </div>
-
+  <dialog id="settingsDialog">
+    <form id="settingsForm" class="settings-form" method="dialog">
+      <div class="settings-head"><h2>Fotobox-Einstellungen</h2><button id="closeSettingsButton" class="close-btn" type="button">×</button></div>
 
       <section class="settings-section">
-        <h3>Album / Fotosession</h3>
-        <label>Aktives Album
-          <select id="sessionSelect"></select>
-        </label>
-        <div class="session-create-row">
-          <label>Neues Album anlegen
-            <input id="newSessionName" type="text" maxlength="80" autocomplete="off" placeholder="z. B. Sturmflut Festival 2026">
-          </label>
-          <button id="addSessionButton" class="small-button" type="button">Album anlegen</button>
-        </div>
-        <div class="session-create-row">
-          <label>Aktuelles Album umbenennen
-            <input id="sessionNameInput" type="text" maxlength="80" autocomplete="off">
-          </label>
-          <button id="renameSessionButton" class="small-button" type="button">Umbenennen</button>
-        </div>
-        <button id="deleteSessionButton" class="small-button danger-button" type="button">Aktuelles Album löschen</button>
-        <p class="settings-help">Fotos bleiben in ihrem ursprünglichen Supabase-Ordner. Beim Umbenennen bleibt deshalb auch der technische Ordnername unverändert.</p>
-      </section>
-
-      <section class="settings-section">
-        <h3>Startbild des aktiven Albums</h3>
-        <label>Darstellung
-          <select id="backgroundMode">
-            <option value="default">Standard „Chaos Crew“</option>
-            <option value="custom">Eigene Hintergrundbilder</option>
-          </select>
-        </label>
-        <label>Einpassung des Hintergrundbildes
-          <select id="backgroundFit">
-            <option value="cover">Bildschirm ausfüllen (kann leicht beschnitten werden)</option>
-            <option value="contain">Ganzes Bild zeigen (ggf. schwarze Ränder)</option>
-          </select>
-        </label>
-        <div id="customBackgroundFields" class="custom-background-fields hidden">
-          <label>Startbild Hochformat
-            <input id="backgroundPortraitFile" type="file" accept="image/png,image/jpeg,image/webp">
-          </label>
-          <div id="backgroundPortraitName" class="file-note">Noch keine Datei gewählt</div>
-          <label>Startbild Querformat
-            <input id="backgroundLandscapeFile" type="file" accept="image/png,image/jpeg,image/webp">
-          </label>
-          <div id="backgroundLandscapeName" class="file-note">Noch keine Datei gewählt</div>
-          <button id="clearBackgroundButton" class="small-button" type="button">Hintergrundbilder entfernen</button>
-        </div>
-        <label>Text auf dem Startknopf
-          <input id="startButtonTextInput" type="text" maxlength="24" placeholder="START">
-        </label>
-        <label>Hinweis unter dem Startknopf
-          <input id="startHintInput" type="text" maxlength="120" placeholder="Einmal tippen – der Countdown beginnt sofort.">
-        </label>
-        <label class="check-row"><input id="attractEnabled" type="checkbox"> Bewegter Anlockmodus auf dem Startbildschirm</label>
-        <label>Wechselnde Texte im Anlockmodus (eine Zeile pro Text)
-          <textarea id="attractPhrases" rows="4" maxlength="600"></textarea>
-        </label>
-        <p class="settings-help">Titel, Albumname und Logo kannst du direkt in dein Hintergrundbild einbauen. Der Startknopf und der Hinweis bleiben als echte Bedienelemente darüber.</p>
-      </section>
-
-      <section class="settings-section">
-        <h3>Animation vor dem Countdown</h3>
-        <label class="check-row"><input id="promptEnabled" type="checkbox"> Zufällige Kamera-Animation und Spruch anzeigen</label>
-        <label>Dauer der Animation
-          <select id="promptSeconds">
-            <option value="1.5">1,5 Sekunden</option>
-            <option value="2">2 Sekunden</option>
-            <option value="3">3 Sekunden</option>
-            <option value="5">5 Sekunden</option>
-          </select>
-        </label>
-        <label>Spruchauswahl (eine Zeile pro Spruch)
-          <textarea id="promptPhrases" rows="5" maxlength="800"></textarea>
-        </label>
-        <label class="check-row"><input id="speechEnabled" type="checkbox"> Spruch vom Gerät vorlesen lassen</label>
-        <label>Sprachlautstärke: <span id="speechVolumeValue">90 %</span>
-          <input id="speechVolume" type="range" min="0" max="100" step="5" value="90">
-        </label>
-        <p class="settings-help">Die Stimme stammt vom Gerät. Sie kann je nach Android-Version etwas anders klingen.</p>
-      </section>
-
-      <section class="settings-section">
-        <h3>Ablauf des aktiven Albums</h3>
+        <h3>Ablauf</h3>
         <label>Countdown
-          <select id="countdownSeconds">
-            <option value="3">3 Sekunden</option>
-            <option value="5">5 Sekunden</option>
-            <option value="10">10 Sekunden</option>
-          </select>
+          <select id="countdownSeconds"><option value="3">3 Sekunden</option><option value="5">5 Sekunden</option><option value="10">10 Sekunden</option></select>
         </label>
-        <label>Anzeigedauer des Fotos
-          <select id="resultSeconds">
-            <option value="5">5 Sekunden</option>
-            <option value="10">10 Sekunden</option>
-            <option value="20">20 Sekunden</option>
-            <option value="0">Bis „Weiter“ gedrückt wird</option>
-          </select>
+        <label>Anzeigedauer des fertigen Fotos
+          <select id="resultSeconds"><option value="5">5 Sekunden</option><option value="10">10 Sekunden</option><option value="20">20 Sekunden</option><option value="0">Bis „Weiter“ gedrückt wird</option></select>
         </label>
-        <label class="check-row"><input id="beepEnabled" type="checkbox"> Akustischer Countdown</label>
+        <label class="check-row"><input id="beepEnabled" type="checkbox"> Plopp-Töne bei den letzten 3 Sekunden</label>
+        <label class="check-row"><input id="promptAudioEnabled" type="checkbox"> Eigene Audiodateien verwenden, wenn vorhanden</label>
       </section>
 
       <section class="settings-section">
-        <h3>Rahmen des aktiven Albums</h3>
+        <h3>Rahmen / PNG-Overlay</h3>
         <label>Rahmen
-          <select id="overlayMode">
-            <option value="none">Kein Rahmen</option>
-            <option value="builtin">Chaos-Crew-Rahmen</option>
-            <option value="custom">Eigene PNG-Dateien</option>
-          </select>
+          <select id="overlayMode"><option value="none">Kein Rahmen</option><option value="builtin">Chaos-Crew-Rahmen</option><option value="custom">Eigene PNG-Dateien</option></select>
         </label>
-        <div id="customOverlayFields" class="custom-overlay-fields hidden">
-          <label>PNG für Hochformat (3:4)
-            <input id="overlayPortraitFile" type="file" accept="image/png">
-          </label>
+        <div id="customOverlayFields" class="hidden">
+          <label>PNG für Hochformat (3:4)<input id="overlayPortraitFile" type="file" accept="image/png"></label>
           <div id="overlayPortraitName" class="file-note">Noch keine Datei gewählt</div>
-          <label>PNG für Querformat (4:3)
-            <input id="overlayLandscapeFile" type="file" accept="image/png">
-          </label>
+          <label>PNG für Querformat (4:3)<input id="overlayLandscapeFile" type="file" accept="image/png"></label>
           <div id="overlayLandscapeName" class="file-note">Noch keine Datei gewählt</div>
-          <button id="clearOverlayButton" class="small-button" type="button">Eigene Rahmen entfernen</button>
         </div>
       </section>
 
       <section class="settings-section">
-        <h3>Ausgabe des aktiven Albums</h3>
-        <label class="check-row"><input id="qrEnabled" type="checkbox"> QR-Code anzeigen</label>
-        <label class="check-row"><input id="emailEnabled" type="checkbox"> E-Mail anbieten</label>
-        <label class="check-row"><input id="printEnabled" type="checkbox"> Drucken anbieten</label>
-        <label class="check-row"><input id="shareEnabled" type="checkbox"> Teilen anbieten</label>
+        <h3>Ausgabe nach dem Foto</h3>
+        <label class="check-row"><input id="qrEnabled" type="checkbox"> QR-Code anzeigen, sobald ein Link vorhanden ist</label>
+        <label class="check-row"><input id="emailEnabled" type="checkbox"> E-Mail-Button anzeigen</label>
+        <label class="check-row"><input id="printEnabled" type="checkbox"> Drucken-Button anzeigen</label>
+        <label class="check-row"><input id="shareEnabled" type="checkbox"> Teilen-Button anzeigen</label>
       </section>
 
       <section class="settings-section">
-        <h3>Fotobox-Modus und PIN</h3>
-        <p class="settings-help">Im Fotobox-Modus läuft die App im Vollbild. Das Zahnrad wird ausgeblendet und die Zurück-Navigation wird abgefangen. Zum Entsperren die unsichtbare Ecke links oben 3 Sekunden gedrückt halten oder dort fünfmal schnell tippen. Anschließend die PIN eingeben.</p>
-        <label>Neue PIN (4–8 Ziffern)
-          <input id="kioskPinInput" class="pin-secret" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8"
-            autocomplete="off" autocapitalize="off" spellcheck="false" readonly
-            name="cc-kiosk-code-v07" data-1p-ignore data-lpignore="true" data-form-type="other">
-        </label>
-        <p class="settings-help compact-help">Das Feld bleibt immer leer. Leer lassen bedeutet: vorhandene PIN beibehalten.</p>
-        <label class="check-row"><input id="keepAwakeEnabled" type="checkbox"> Bildschirm nach der ersten Bedienung wach halten</label>
-        <button id="startKioskButton" class="primary-button" type="button">Fotobox-Modus starten</button>
+        <h3>Online-Upload / Supabase</h3>
+        <label class="check-row"><input id="uploadEnabled" type="checkbox"> Fotos online hochladen</label>
+        <label>Supabase-URL<input id="supabaseUrl" type="url" placeholder="https://…supabase.co"></label>
+        <label>Supabase Anon Key<input id="supabaseAnonKey" type="password" autocomplete="off"></label>
+        <label>Bucket<input id="supabaseBucket" type="text" value="Photobooth"></label>
+        <button id="retryUploadsButton" type="button">Warteschlange erneut versuchen</button>
+        <div id="queueInfo" class="file-note">Warteschlange: 0</div>
       </section>
 
       <section class="settings-section">
-        <h3>Online-Upload und Warteschlange</h3>
-        <label class="check-row"><input id="uploadEnabled" type="checkbox"> Fotos zu Supabase hochladen</label>
-        <label>Supabase-Projekt-URL
-          <input id="supabaseUrl" type="url" placeholder="https://xxxxx.supabase.co">
-        </label>
-        <label>Supabase Publishable Key / älterer Anon Key
-          <input id="supabaseAnonKey" type="password" autocomplete="off" placeholder="eyJ…">
-        </label>
-        <label>Storage-Bucket
-          <input id="supabaseBucket" type="text" value="photobooth">
-        </label>
-        <div class="queue-row">
-          <span id="queueInfo">Warteschlange: 0</span>
-          <button id="retryUploadsButton" class="small-button" type="button">Jetzt erneut versuchen</button>
-        </div>
+        <h3>E-Mail / optionaler Webhook</h3>
+        <label>Webhook-URL<input id="emailWebhookUrl" type="url"></label>
+        <label>Webhook-Token<input id="emailWebhookToken" type="password" autocomplete="off"></label>
       </section>
 
-      <details class="settings-section advanced-settings">
-        <summary>Erweiterte Anbindung</summary>
-        <p>Diese Felder sind für spätere Supabase-Edge-Functions gedacht.</p>
-        <label>E-Mail-Webhook-URL
-          <input id="emailWebhookUrl" type="url" placeholder="https://…/functions/v1/send-photo">
-        </label>
-        <label>Webhook-Token (optional)
-          <input id="emailWebhookToken" type="password" autocomplete="off">
-        </label>
-        <label class="check-row"><input id="backupEnabled" type="checkbox"> Google-Fotos-Backup über Webhook</label>
-        <label>Backup-Webhook-URL
-          <input id="backupWebhookUrl" type="url" placeholder="https://…/functions/v1/google-photos-backup">
-        </label>
-        <label>Backup-Token (optional)
-          <input id="backupWebhookToken" type="password" autocomplete="off">
-        </label>
-      </details>
+      <section class="settings-section">
+        <h3>Zusatz-Backup / optional</h3>
+        <label class="check-row"><input id="backupEnabled" type="checkbox"> Backup-Webhook verwenden</label>
+        <label>Backup-Webhook-URL<input id="backupWebhookUrl" type="url"></label>
+        <label>Backup-Webhook-Token<input id="backupWebhookToken" type="password" autocomplete="off"></label>
+      </section>
 
       <div id="settingsMessage" class="settings-message"></div>
-      <div class="dialog-actions">
-        <button value="cancel" class="secondary-button">Abbrechen</button>
-        <button id="saveSettingsButton" value="default" class="primary-button">Speichern</button>
-      </div>
+      <div class="settings-actions"><button id="cancelSettingsButton" type="button">Abbrechen</button><button id="saveSettingsButton" class="save-settings" type="submit">Speichern</button></div>
     </form>
   </dialog>
 
-  <dialog id="unlockDialog" class="unlock-dialog">
-    <form method="dialog" id="unlockForm" autocomplete="off">
-      <h2>Fotobox entsperren</h2>
-      <label for="unlockPinInput">PIN</label>
-      <input id="unlockPinInput" class="pin-secret" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8"
-        autocomplete="off" autocapitalize="off" spellcheck="false" readonly
-        name="cc-unlock-code-v07" data-1p-ignore data-lpignore="true" data-form-type="other">
-      <div id="unlockMessage" class="settings-message"></div>
-      <div class="dialog-actions static-actions">
-        <button value="cancel" class="secondary-button">Abbrechen</button>
-        <button id="unlockButton" value="default" class="primary-button">Entsperren</button>
-      </div>
-    </form>
-  </dialog>
+  <div id="printArea" class="print-area"><img id="printImage" alt="Foto zum Drucken"></div>
 
-  <div id="fullscreenRecovery" class="fullscreen-recovery hidden" aria-live="polite">
-    <button id="resumeFullscreenButton" class="primary-button" type="button">Vollbild fortsetzen</button>
-  </div>
+  <script>
+  'use strict';
 
-  <div id="printArea" aria-hidden="true"><img id="printImage" alt=""></div>
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    screens: [...document.querySelectorAll('.screen')],
+    startScreen:$('startScreen'), promptScreen:$('promptScreen'), cameraScreen:$('cameraScreen'), resultScreen:$('resultScreen'),
+    startButton:$('startButton'), startStatus:$('startStatus'), settingsButton:$('settingsButton'),
+    promptCard:$('promptCard'), promptKicker:$('promptKicker'), promptTitle:$('promptTitle'), promptSub:$('promptSub'),
+    cameraFrame:$('cameraFrame'), cameraVideo:$('cameraVideo'), cameraOverlay:$('cameraOverlay'), builtinPreview:$('builtinPreview'), countdown:$('countdown'), cameraHint:$('cameraHint'), flash:$('flash'),
+    resultPhoto:$('resultPhoto'), uploadState:$('uploadState'), qrBlock:$('qrBlock'), qrImage:$('qrImage'), photoLink:$('photoLink'),
+    shareButton:$('shareButton'), saveButton:$('saveButton'), emailButton:$('emailButton'), printButton:$('printButton'), nextButton:$('nextButton'), returnTimer:$('returnTimer'),
+    emailBlock:$('emailBlock'), emailInput:$('emailInput'), emailSendButton:$('emailSendButton'), emailCancelButton:$('emailCancelButton'),
+    settingsDialog:$('settingsDialog'), settingsForm:$('settingsForm'), closeSettingsButton:$('closeSettingsButton'), cancelSettingsButton:$('cancelSettingsButton'), saveSettingsButton:$('saveSettingsButton'), settingsMessage:$('settingsMessage'),
+    countdownSeconds:$('countdownSeconds'), resultSeconds:$('resultSeconds'), beepEnabled:$('beepEnabled'), promptAudioEnabled:$('promptAudioEnabled'), overlayMode:$('overlayMode'),
+    customOverlayFields:$('customOverlayFields'), overlayPortraitFile:$('overlayPortraitFile'), overlayLandscapeFile:$('overlayLandscapeFile'), overlayPortraitName:$('overlayPortraitName'), overlayLandscapeName:$('overlayLandscapeName'),
+    qrEnabled:$('qrEnabled'), emailEnabled:$('emailEnabled'), printEnabled:$('printEnabled'), shareEnabled:$('shareEnabled'), uploadEnabled:$('uploadEnabled'), supabaseUrl:$('supabaseUrl'), supabaseAnonKey:$('supabaseAnonKey'), supabaseBucket:$('supabaseBucket'),
+    retryUploadsButton:$('retryUploadsButton'), queueInfo:$('queueInfo'), emailWebhookUrl:$('emailWebhookUrl'), emailWebhookToken:$('emailWebhookToken'), backupEnabled:$('backupEnabled'), backupWebhookUrl:$('backupWebhookUrl'), backupWebhookToken:$('backupWebhookToken'),
+    printArea:$('printArea'), printImage:$('printImage')
+  };
 
-  <script src="app.js?v=0.7" defer></script>
+  const DEFAULT_SETTINGS = {
+    version:2,
+    countdownSeconds:5,
+    resultSeconds:10,
+    beepEnabled:true,
+    promptAudioEnabled:true,
+    overlayMode:'builtin',
+    qrEnabled:true,
+    emailEnabled:true,
+    printEnabled:true,
+    shareEnabled:true,
+    uploadEnabled:false,
+    supabaseUrl:'',
+    supabaseAnonKey:'',
+    supabaseBucket:'Photobooth',
+    emailWebhookUrl:'',
+    emailWebhookToken:'',
+    backupEnabled:false,
+    backupWebhookUrl:'',
+    backupWebhookToken:''
+  };
+
+  const PROMPTS = [
+    {title:'Bitte lächeln!', sub:'Der Spaß beginnt!', audio:'bitte-laecheln.mp3'},
+    {title:'Cheese!', sub:'Das wird gut.', audio:'cheese.mp3'},
+    {title:'Gleich geht’s los!', sub:'Bereit für den Moment?', audio:'gleich-gehts-los.mp3'},
+    {title:'Bereit?', sub:'Und jetzt: schön chaotisch.', audio:'bereit.mp3'},
+    {title:'Chaos Crew!', sub:'Zeigt eure beste Seite.', audio:'chaos-crew.mp3'}
+  ];
+
+  let settings = loadSettings();
+  let dbPromise;
+  let mediaStream = null;
+  let currentPhoto = null;
+  let currentPhotoUrl = '';
+  let currentUploadedUrl = '';
+  let resultTimerId = null;
+  let resultTimerEnd = 0;
+  let cameraOverlayObjectUrl = '';
+  let wakeLock = null;
+  let audioContext = null;
+  let uploadInProgress = false;
+  let lastPromptIndex = -1;
+
+  function loadSettings(){
+    try{
+      const old = JSON.parse(localStorage.getItem('chaosCrewSettings') || '{}');
+      const merged = {...DEFAULT_SETTINGS,...old};
+      if(!old.version || old.version < 2){
+        merged.version = 2;
+        merged.qrEnabled = true;
+        merged.emailEnabled = true;
+        merged.printEnabled = true;
+        merged.shareEnabled = true;
+        merged.promptAudioEnabled = true;
+        if(!merged.supabaseBucket || merged.supabaseBucket === 'photobooth') merged.supabaseBucket = 'Photobooth';
+      }
+      return merged;
+    }catch{return {...DEFAULT_SETTINGS};}
+  }
+  function saveSettingsLocal(){ localStorage.setItem('chaosCrewSettings',JSON.stringify(settings)); }
+  function showScreen(screen){ els.screens.forEach((s)=>s.classList.toggle('active',s===screen)); els.settingsButton.classList.toggle('hidden',screen!==els.startScreen); }
+  function isPortrait(){ return window.innerHeight >= window.innerWidth; }
+  function makeId(){ return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+  const wait = (ms)=>new Promise((r)=>setTimeout(r,ms));
+
+  function openDb(){
+    if(dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve,reject)=>{
+      const request = indexedDB.open('chaosCrewFotobox',1);
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains('photos')){
+          const store=db.createObjectStore('photos',{keyPath:'id'});
+          store.createIndex('status','status',{unique:false});
+          store.createIndex('createdAt','createdAt',{unique:false});
+        }
+        if(!db.objectStoreNames.contains('assets')) db.createObjectStore('assets',{keyPath:'key'});
+      };
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    });
+    return dbPromise;
+  }
+  async function dbPut(storeName,value){ const db=await openDb(); return new Promise((resolve,reject)=>{ const tx=db.transaction(storeName,'readwrite'); tx.objectStore(storeName).put(value); tx.oncomplete=()=>resolve(value); tx.onerror=()=>reject(tx.error); }); }
+  async function dbGet(storeName,key){ const db=await openDb(); return new Promise((resolve,reject)=>{ const req=db.transaction(storeName,'readonly').objectStore(storeName).get(key); req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>reject(req.error); }); }
+  async function dbGetAll(storeName){ const db=await openDb(); return new Promise((resolve,reject)=>{ const req=db.transaction(storeName,'readonly').objectStore(storeName).getAll(); req.onsuccess=()=>resolve(req.result||[]); req.onerror=()=>reject(req.error); }); }
+  async function dbDelete(storeName,key){ const db=await openDb(); return new Promise((resolve,reject)=>{ const tx=db.transaction(storeName,'readwrite'); tx.objectStore(storeName).delete(key); tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error); }); }
+
+  async function updateQueueInfo(){
+    try{
+      const photos=await dbGetAll('photos');
+      const pending=photos.filter((p)=>p.status!=='uploaded').length;
+      els.queueInfo.textContent=`Warteschlange: ${pending}`;
+      els.startStatus.textContent=pending?`${pending} Foto${pending===1?'':'s'} warten auf Upload`:(navigator.onLine?'Bereit':'Offline – Fotos werden lokal gespeichert');
+    }catch{ els.queueInfo.textContent='Warteschlange nicht verfügbar'; }
+  }
+  async function cleanupOldPhotos(){
+    try{
+      const cutoff=Date.now()-30*24*60*60*1000;
+      const photos=await dbGetAll('photos');
+      await Promise.all(photos.filter((p)=>p.status==='uploaded'&&p.createdAt<cutoff).map((p)=>dbDelete('photos',p.id)));
+    }catch{}
+  }
+
+  function applySettingsToForm(){
+    els.countdownSeconds.value=String(settings.countdownSeconds); els.resultSeconds.value=String(settings.resultSeconds); els.beepEnabled.checked=!!settings.beepEnabled; els.promptAudioEnabled.checked=!!settings.promptAudioEnabled; els.overlayMode.value=settings.overlayMode;
+    els.qrEnabled.checked=!!settings.qrEnabled; els.emailEnabled.checked=!!settings.emailEnabled; els.printEnabled.checked=!!settings.printEnabled; els.shareEnabled.checked=!!settings.shareEnabled; els.uploadEnabled.checked=!!settings.uploadEnabled;
+    els.supabaseUrl.value=settings.supabaseUrl; els.supabaseAnonKey.value=settings.supabaseAnonKey; els.supabaseBucket.value=settings.supabaseBucket; els.emailWebhookUrl.value=settings.emailWebhookUrl; els.emailWebhookToken.value=settings.emailWebhookToken; els.backupEnabled.checked=!!settings.backupEnabled; els.backupWebhookUrl.value=settings.backupWebhookUrl; els.backupWebhookToken.value=settings.backupWebhookToken;
+    toggleCustomOverlayFields(); refreshOverlayNames();
+  }
+  function readSettingsFromForm(){
+    return {...settings,version:2,countdownSeconds:Number(els.countdownSeconds.value),resultSeconds:Number(els.resultSeconds.value),beepEnabled:els.beepEnabled.checked,promptAudioEnabled:els.promptAudioEnabled.checked,overlayMode:els.overlayMode.value,qrEnabled:els.qrEnabled.checked,emailEnabled:els.emailEnabled.checked,printEnabled:els.printEnabled.checked,shareEnabled:els.shareEnabled.checked,uploadEnabled:els.uploadEnabled.checked,supabaseUrl:els.supabaseUrl.value.trim().replace(/\/$/,''),supabaseAnonKey:els.supabaseAnonKey.value.trim(),supabaseBucket:els.supabaseBucket.value.trim()||'Photobooth',emailWebhookUrl:els.emailWebhookUrl.value.trim(),emailWebhookToken:els.emailWebhookToken.value.trim(),backupEnabled:els.backupEnabled.checked,backupWebhookUrl:els.backupWebhookUrl.value.trim(),backupWebhookToken:els.backupWebhookToken.value.trim()};
+  }
+  function validateSettings(s){ if(s.uploadEnabled&&(!s.supabaseUrl||!s.supabaseAnonKey||!s.supabaseBucket)) return 'Für den Upload fehlen Supabase-URL, Anon Key oder Bucket.'; if(s.backupEnabled&&!s.backupWebhookUrl) return 'Für das Backup fehlt die Webhook-URL.'; return ''; }
+  function toggleCustomOverlayFields(){ els.customOverlayFields.classList.toggle('hidden',els.overlayMode.value!=='custom'); }
+  async function refreshOverlayNames(){
+    try{
+      const p=await dbGet('assets','overlayPortrait'), l=await dbGet('assets','overlayLandscape');
+      els.overlayPortraitName.textContent=p?.name||'Noch keine Datei gewählt'; els.overlayLandscapeName.textContent=l?.name||'Noch keine Datei gewählt';
+    }catch{}
+  }
+  async function storeOverlayFile(input,key,label){ const file=input.files?.[0]; if(!file)return; await dbPut('assets',{key,name:file.name,blob:file,updatedAt:Date.now()}); label.textContent=file.name; }
+
+  async function getOverlaySource(orientation){
+    if(settings.overlayMode!=='custom') return '';
+    const asset=await dbGet('assets',orientation==='portrait'?'overlayPortrait':'overlayLandscape');
+    return asset?.blob?URL.createObjectURL(asset.blob):'';
+  }
+  async function updateCameraLayout(){
+    const orientation=isPortrait()?'portrait':'landscape';
+    els.cameraFrame.classList.toggle('portrait-frame',orientation==='portrait'); els.cameraFrame.classList.toggle('landscape-frame',orientation==='landscape');
+    if(cameraOverlayObjectUrl){URL.revokeObjectURL(cameraOverlayObjectUrl);cameraOverlayObjectUrl='';}
+    els.builtinPreview.style.display=settings.overlayMode==='builtin'?'block':'none';
+    const source=await getOverlaySource(orientation);
+    if(!source){els.cameraOverlay.removeAttribute('src');els.cameraOverlay.classList.add('hidden');}
+    else{els.cameraOverlay.src=source;els.cameraOverlay.classList.remove('hidden');cameraOverlayObjectUrl=source;}
+  }
+
+  async function requestWakeLock(){ try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch{wakeLock=null;} }
+  async function startCamera(){
+    stopCamera();
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('Die Kamera wird von diesem Browser nicht unterstützt.');
+    mediaStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:3840},height:{ideal:2160}}});
+    els.cameraVideo.srcObject=mediaStream;
+    await new Promise((resolve)=>{if(els.cameraVideo.readyState>=2)resolve();else els.cameraVideo.addEventListener('loadedmetadata',resolve,{once:true});});
+    await els.cameraVideo.play();
+  }
+  function stopCamera(){ if(mediaStream){mediaStream.getTracks().forEach((t)=>t.stop());mediaStream=null;} els.cameraVideo.srcObject=null; }
+
+  function initBeepAudio(){
+    if(!settings.beepEnabled)return;
+    try{audioContext ||= new (window.AudioContext||window.webkitAudioContext)(); if(audioContext.state==='suspended')audioContext.resume();}catch{audioContext=null;}
+  }
+  function beep(frequency=720,duration=.055){
+    if(!settings.beepEnabled||!audioContext)return;
+    const osc=audioContext.createOscillator(), gain=audioContext.createGain();
+    osc.type='sine'; osc.frequency.value=frequency; gain.gain.setValueAtTime(.085,audioContext.currentTime); gain.gain.exponentialRampToValueAtTime(.0001,audioContext.currentTime+duration);
+    osc.connect(gain).connect(audioContext.destination); osc.start(); osc.stop(audioContext.currentTime+duration);
+  }
+  async function playOptionalAudio(filename){
+    if(!settings.promptAudioEnabled||!filename)return false;
+    try{
+      const response=await fetch(`audio/${filename}`,{cache:'no-store'});
+      if(!response.ok)return false;
+      const blob=await response.blob();
+      const url=URL.createObjectURL(blob); const audio=new Audio(url); audio.preload='auto';
+      await audio.play();
+      audio.addEventListener('ended',()=>URL.revokeObjectURL(url),{once:true});
+      return true;
+    }catch{return false;}
+  }
+
+  function choosePrompt(){
+    let idx=Math.floor(Math.random()*PROMPTS.length); if(PROMPTS.length>1&&idx===lastPromptIndex) idx=(idx+1)%PROMPTS.length; lastPromptIndex=idx; return PROMPTS[idx];
+  }
+  async function showPrompt(){
+    const p=choosePrompt(); els.promptTitle.textContent=p.title; els.promptSub.textContent=p.sub; els.promptKicker.textContent='Chaos Crew';
+    els.promptCard.style.animation='none'; void els.promptCard.offsetWidth; els.promptCard.style.animation=''; showScreen(els.promptScreen);
+    playOptionalAudio(p.audio);
+    await wait(1750);
+  }
+  async function runCountdown(){
+    const seconds=Number(settings.countdownSeconds)||5; els.cameraHint.classList.add('hidden');
+    for(let n=seconds;n>0;n-=1){ els.countdown.innerHTML=`<span>${n}</span>`; if(n<=3)beep(n===1?880:690,.07); await wait(1000); }
+    els.countdown.textContent='';
+  }
+
+  function cropForRatio(sw,sh,targetRatio){ const sr=sw/sh; if(sr>targetRatio){const h=sh,w=h*targetRatio;return{x:(sw-w)/2,y:0,width:w,height:h};} const w=sw,h=w/targetRatio;return{x:0,y:(sh-h)/2,width:w,height:h}; }
+  async function getStillSource(){
+    const track=mediaStream?.getVideoTracks()[0];
+    if(track&&'ImageCapture' in window){try{const blob=await new ImageCapture(track).takePhoto();return await createImageBitmap(blob,{imageOrientation:'from-image'});}catch{}}
+    return els.cameraVideo;
+  }
+  async function blobToImage(blob){ return new Promise((resolve,reject)=>{const img=new Image();const url=URL.createObjectURL(blob);img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Bild konnte nicht geladen werden.'))};img.src=url;}); }
+  async function drawImageCover(ctx,img,x,y,w,h){ const iw=img.videoWidth||img.width,ih=img.videoHeight||img.height; const crop=cropForRatio(iw,ih,w/h); ctx.drawImage(img,crop.x,crop.y,crop.width,crop.height,x,y,w,h); }
+  function drawBuiltinFrame(ctx,w,h){
+    const m=Math.round(Math.min(w,h)*.035); ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=Math.max(9,Math.round(Math.min(w,h)*.008)); roundRect(ctx,m,m,w-m*2,h-m*2,Math.round(m*.7)); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font=`italic 800 ${Math.round(Math.min(w,h)*.072)}px "Segoe Print",cursive`; ctx.textAlign='left'; ctx.textBaseline='bottom'; ctx.fillText('Chaos Crew',m*1.5,h-m*1.25);
+    ctx.textAlign='right'; ctx.textBaseline='top'; ctx.font=`${Math.round(Math.min(w,h)*.06)}px sans-serif`; ctx.fillText('♡  ✦  ♡',w-m*1.45,m*1.25); ctx.restore();
+  }
+  function roundRect(ctx,x,y,w,h,r){ const rr=Math.min(r,w/2,h/2); ctx.beginPath();ctx.moveTo(x+rr,y);ctx.arcTo(x+w,y,x+w,y+h,rr);ctx.arcTo(x+w,y+h,x,y+h,rr);ctx.arcTo(x,y+h,x,y,rr);ctx.arcTo(x,y,x+w,y,rr);ctx.closePath(); }
+
+  async function capturePhoto(){
+    const orientation=isPortrait()?'portrait':'landscape'; const outputWidth=orientation==='portrait'?2400:3200; const outputHeight=orientation==='portrait'?3200:2400;
+    const source=await getStillSource(); const sw=source.videoWidth||source.width, sh=source.videoHeight||source.height; if(!sw||!sh)throw new Error('Das Kamerabild konnte nicht gelesen werden.');
+    const canvas=document.createElement('canvas');canvas.width=outputWidth;canvas.height=outputHeight;const ctx=canvas.getContext('2d',{alpha:false});
+    await drawImageCover(ctx,source,0,0,outputWidth,outputHeight);
+    if(settings.overlayMode==='builtin') drawBuiltinFrame(ctx,outputWidth,outputHeight);
+    if(settings.overlayMode==='custom'){
+      const asset=await dbGet('assets',orientation==='portrait'?'overlayPortrait':'overlayLandscape'); if(asset?.blob){const img=await blobToImage(asset.blob);ctx.drawImage(img,0,0,outputWidth,outputHeight);}
+    }
+    if(source instanceof ImageBitmap)source.close();
+    return await new Promise((resolve,reject)=>canvas.toBlob((blob)=>blob?resolve(blob):reject(new Error('Foto konnte nicht gespeichert werden.')),'image/jpeg',.94));
+  }
+  async function savePhotoRecord(blob){ const id=makeId(); const record={id,blob,createdAt:Date.now(),status:'pending',path:'',url:''}; await dbPut('photos',record); await updateQueueInfo(); return record; }
+
+  function supabaseConfigured(){return !!(settings.supabaseUrl&&settings.supabaseAnonKey&&settings.supabaseBucket);}
+  function photoPath(record){const d=new Date(record.createdAt);const day=d.toISOString().slice(0,10);return `photos/${day}/${record.id}.jpg`;}
+  async function uploadOne(record){
+    if(!supabaseConfigured())throw new Error('Supabase ist nicht eingerichtet.');
+    const path=record.path||photoPath(record); const endpoint=`${settings.supabaseUrl}/storage/v1/object/${encodeURIComponent(settings.supabaseBucket)}/${path.split('/').map(encodeURIComponent).join('/')}`;
+    const res=await fetch(endpoint,{method:'POST',headers:{apikey:settings.supabaseAnonKey,Authorization:`Bearer ${settings.supabaseAnonKey}`,'Content-Type':'image/jpeg','x-upsert':'true'},body:record.blob});
+    if(!res.ok){const txt=await res.text().catch(()=>res.statusText);throw new Error(`Upload fehlgeschlagen (${res.status}): ${txt}`);}
+    const url=`${settings.supabaseUrl}/storage/v1/object/public/${encodeURIComponent(settings.supabaseBucket)}/${path.split('/').map(encodeURIComponent).join('/')}`;
+    const updated={...record,path,url,status:'uploaded',uploadedAt:Date.now()}; await dbPut('photos',updated);
+    if(settings.backupEnabled&&settings.backupWebhookUrl){postWebhook(settings.backupWebhookUrl,settings.backupWebhookToken,{photoUrl:url,photoId:record.id,createdAt:record.createdAt}).catch(()=>{});}
+    return updated;
+  }
+  async function processUploadQueue(){
+    if(uploadInProgress||!settings.uploadEnabled||!supabaseConfigured()||!navigator.onLine)return;
+    uploadInProgress=true;
+    try{const photos=await dbGetAll('photos');for(const p of photos.filter((x)=>x.status!=='uploaded').sort((a,b)=>a.createdAt-b.createdAt)){try{await uploadOne(p);}catch(e){console.warn(e);break;}}}
+    finally{uploadInProgress=false;updateQueueInfo();}
+  }
+  async function postWebhook(url,token,payload){const headers={'Content-Type':'application/json'};if(token)headers.Authorization=`Bearer ${token}`;const r=await fetch(url,{method:'POST',headers,body:JSON.stringify(payload)});if(!r.ok)throw new Error(`Webhook ${r.status}`);return r;}
+
+  function setQrUrl(url){
+    currentUploadedUrl=url||'';
+    if(!url||!settings.qrEnabled){els.qrBlock.classList.add('hidden');els.qrImage.removeAttribute('src');els.photoLink.removeAttribute('href');return;}
+    els.qrImage.src=`https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=8&data=${encodeURIComponent(url)}`; els.photoLink.href=url; els.photoLink.textContent='Foto öffnen'; els.qrBlock.classList.remove('hidden');
+  }
+  function clearResultTimer(){if(resultTimerId){clearInterval(resultTimerId);resultTimerId=null;}els.returnTimer.textContent='';}
+  function startResultTimer(){
+    clearResultTimer(); const seconds=Number(settings.resultSeconds)||0; if(!seconds)return;
+    resultTimerEnd=Date.now()+seconds*1000;
+    const tick=()=>{const left=Math.max(0,Math.ceil((resultTimerEnd-Date.now())/1000));els.returnTimer.textContent=left?`Zurück zum Start in ${left} s`:'';if(left<=0){clearResultTimer();resetToStart();}}; tick(); resultTimerId=setInterval(tick,250);
+  }
+  function updateResultButtons(){els.shareButton.classList.toggle('hidden',!settings.shareEnabled);els.emailButton.classList.toggle('hidden',!settings.emailEnabled);els.printButton.classList.toggle('hidden',!settings.printEnabled);}
+  async function prepareResultDistribution(record){
+    updateResultButtons(); els.emailBlock.classList.add('hidden'); currentUploadedUrl=record.url||'';
+    if(!settings.uploadEnabled){els.uploadState.textContent='Foto lokal gespeichert';setQrUrl('');startResultTimer();return;}
+    if(!supabaseConfigured()){els.uploadState.textContent='Upload noch nicht eingerichtet – Foto bleibt lokal';setQrUrl('');startResultTimer();return;}
+    if(!navigator.onLine){els.uploadState.textContent='Offline – Upload steht in der Warteschlange';setQrUrl('');startResultTimer();return;}
+    els.uploadState.textContent='Foto wird hochgeladen …';
+    try{const uploaded=await uploadOne(record);currentPhoto=uploaded;els.uploadState.textContent='Foto hochgeladen';setQrUrl(uploaded.url);}catch(e){console.warn(e);els.uploadState.textContent='Upload später automatisch – Foto ist lokal gespeichert';setQrUrl('');}
+    startResultTimer();
+  }
+  async function showResult(record){
+    stopCamera(); currentPhoto=record; if(currentPhotoUrl)URL.revokeObjectURL(currentPhotoUrl); currentPhotoUrl=URL.createObjectURL(record.blob); els.resultPhoto.src=currentPhotoUrl; els.printImage.src=currentPhotoUrl; showScreen(els.resultScreen); playOptionalAudio('fertig.mp3'); await prepareResultDistribution(record);
+  }
+
+  async function beginSession(){
+    els.startButton.disabled=true; clearResultTimer(); initBeepAudio(); requestWakeLock();
+    try{
+      await showPrompt();
+      showScreen(els.cameraScreen); els.cameraHint.textContent='Kamera wird vorbereitet …'; els.cameraHint.classList.remove('hidden'); els.countdown.textContent='';
+      await updateCameraLayout(); await startCamera();
+      els.cameraHint.textContent='Stillhalten …'; playOptionalAudio('stillhalten.mp3'); await wait(650); await runCountdown();
+      els.flash.classList.remove('fire'); void els.flash.offsetWidth; els.flash.classList.add('fire');
+      const photo=await capturePhoto(); const record=await savePhotoRecord(photo); await showResult(record);
+    }catch(error){stopCamera();showScreen(els.startScreen);els.startStatus.textContent=error.message||'Die Kamera konnte nicht gestartet werden.';}
+    finally{els.startButton.disabled=false;}
+  }
+  function resetToStart(){
+    clearResultTimer(); stopCamera(); setQrUrl(''); currentUploadedUrl=''; currentPhoto=null; els.resultPhoto.removeAttribute('src');els.printImage.removeAttribute('src');els.emailBlock.classList.add('hidden');
+    if(currentPhotoUrl){URL.revokeObjectURL(currentPhotoUrl);currentPhotoUrl='';} showScreen(els.startScreen); updateQueueInfo(); processUploadQueue();
+  }
+
+  async function sharePhoto(){
+    if(!currentPhoto?.blob)return; clearResultTimer(); const file=new File([currentPhoto.blob],`chaos-crew-${currentPhoto.id}.jpg`,{type:'image/jpeg'});
+    try{if(navigator.canShare?.({files:[file]})){await navigator.share({title:'Chaos-Crew-Foto',text:'Unser Chaos-Crew-Foto',files:[file]});}else if(currentUploadedUrl&&navigator.share){await navigator.share({title:'Chaos-Crew-Foto',url:currentUploadedUrl});}else if(currentUploadedUrl){window.open(currentUploadedUrl,'_blank','noopener');}else{downloadPhoto();}}
+    catch(e){if(e.name!=='AbortError')els.uploadState.textContent='Teilen war nicht möglich.';}finally{startResultTimer();}
+  }
+  function downloadPhoto(){if(!currentPhotoUrl)return;const a=document.createElement('a');a.href=currentPhotoUrl;a.download=`chaos-crew-${currentPhoto?.id||Date.now()}.jpg`;document.body.appendChild(a);a.click();a.remove();}
+  function openEmail(){clearResultTimer();els.emailBlock.classList.remove('hidden');els.emailInput.focus();}
+  async function sendEmail(){
+    const email=els.emailInput.value.trim(); if(!email||!/^\S+@\S+\.\S+$/.test(email)){els.uploadState.textContent='Bitte eine gültige E-Mail-Adresse eingeben.';return;}
+    if(settings.emailWebhookUrl&&currentUploadedUrl){els.uploadState.textContent='E-Mail wird gesendet …';try{await postWebhook(settings.emailWebhookUrl,settings.emailWebhookToken,{email,photoUrl:currentUploadedUrl,photoId:currentPhoto?.id,createdAt:currentPhoto?.createdAt});els.uploadState.textContent='E-Mail wurde versendet.';els.emailInput.value='';els.emailBlock.classList.add('hidden');}catch{els.uploadState.textContent='E-Mail konnte nicht versendet werden.';}}
+    else if(currentUploadedUrl){const subject=encodeURIComponent('Dein Chaos-Crew-Foto'),body=encodeURIComponent(`Hier kannst du dein Foto öffnen:\n${currentUploadedUrl}`);window.location.href=`mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;}
+    else{els.uploadState.textContent='E-Mail braucht zuerst einen hochgeladenen Foto-Link.';} startResultTimer();
+  }
+  function printPhoto(){if(!currentPhotoUrl)return;clearResultTimer();window.print();setTimeout(startResultTimer,700);}
+
+  function openSettings(){applySettingsToForm();els.settingsMessage.textContent='';els.settingsDialog.showModal();}
+  async function saveSettingsFromDialog(event){event.preventDefault();const candidate=readSettingsFromForm();const warning=validateSettings(candidate);settings=candidate;saveSettingsLocal();els.settingsMessage.textContent=warning||'Gespeichert.';await updateQueueInfo();if(!warning)setTimeout(()=>els.settingsDialog.close(),250);processUploadQueue();}
+
+  els.startButton.addEventListener('click',beginSession);
+  els.settingsButton.addEventListener('click',openSettings);
+  els.closeSettingsButton.addEventListener('click',()=>els.settingsDialog.close()); els.cancelSettingsButton.addEventListener('click',()=>els.settingsDialog.close()); els.settingsForm.addEventListener('submit',saveSettingsFromDialog);
+  els.overlayMode.addEventListener('change',toggleCustomOverlayFields); els.overlayPortraitFile.addEventListener('change',()=>storeOverlayFile(els.overlayPortraitFile,'overlayPortrait',els.overlayPortraitName)); els.overlayLandscapeFile.addEventListener('change',()=>storeOverlayFile(els.overlayLandscapeFile,'overlayLandscape',els.overlayLandscapeName));
+  els.retryUploadsButton.addEventListener('click',async()=>{settings=readSettingsFromForm();saveSettingsLocal();els.settingsMessage.textContent=navigator.onLine?'Upload wird erneut versucht …':'Noch offline – Warteschlange bleibt erhalten.';await processUploadQueue();await updateQueueInfo();});
+  els.shareButton.addEventListener('click',sharePhoto); els.saveButton.addEventListener('click',()=>{clearResultTimer();downloadPhoto();setTimeout(startResultTimer,400);}); els.emailButton.addEventListener('click',openEmail); els.emailSendButton.addEventListener('click',sendEmail); els.emailCancelButton.addEventListener('click',()=>{els.emailBlock.classList.add('hidden');startResultTimer();}); els.printButton.addEventListener('click',printPhoto); els.nextButton.addEventListener('click',resetToStart);
+  window.addEventListener('online',()=>{updateQueueInfo();processUploadQueue();}); window.addEventListener('offline',updateQueueInfo);
+  window.addEventListener('resize',()=>{if(els.cameraScreen.classList.contains('active'))updateCameraLayout();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wakeLock===null&&els.cameraScreen.classList.contains('active'))requestWakeLock();});
+  window.addEventListener('beforeunload',()=>{stopCamera();if(currentPhotoUrl)URL.revokeObjectURL(currentPhotoUrl);if(cameraOverlayObjectUrl)URL.revokeObjectURL(cameraOverlayObjectUrl);});
+
+  updateQueueInfo(); cleanupOldPhotos(); processUploadQueue(); updateResultButtons();
+  </script>
 </body>
 </html>

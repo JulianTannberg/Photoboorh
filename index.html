@@ -80,10 +80,12 @@
     .result-screen{padding:max(14px,var(--safe-top)) 18px max(14px,var(--safe-bottom));align-items:center;justify-content:center}
     .result-shell{width:min(1320px,100%);height:min(900px,100%);display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;min-height:0}
     .result-photo-wrap{position:relative;min-width:0;min-height:0;background:#090909;border:1px solid #2b2b2b;border-radius:26px;padding:16px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .result-photo-card{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;width:100%;height:100%;min-height:0}
     .result-photo-wrap::before,.result-photo-wrap::after{position:absolute;color:#fff;font-family:"Segoe Print",cursive;z-index:2;pointer-events:none}
     .result-photo-wrap::before{content:"✦  ♡";left:25px;top:14px;font-size:42px;transform:rotate(-8deg)}
     .result-photo-wrap::after{content:"♡";right:27px;bottom:12px;font-size:52px;transform:rotate(12deg)}
-    .result-photo-wrap img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border:5px solid #fff;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);transform:rotate(-.8deg)}
+    .result-photo-card img{display:block;max-width:100%;max-height:calc(100% - 64px);width:auto;height:auto;object-fit:contain;border:5px solid #fff;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);transform:rotate(-.8deg)}
+    .result-photo-caption{margin-top:12px;color:#fff;font-family:"Segoe Print",cursive;font-size:clamp(22px,3vw,40px);font-weight:850;line-height:1.1;text-align:center;text-shadow:0 4px 14px rgba(0,0,0,.55)}
     .result-panel{background:#111;border:1px solid #333;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
     .result-title{font-size:28px;font-weight:850;margin:0}
     .upload-state{color:#d7d7d7;min-height:24px}
@@ -199,7 +201,10 @@
     <section id="resultScreen" class="screen result-screen" aria-label="Aufgenommenes Foto">
       <div class="result-shell">
         <div class="result-photo-wrap">
-          <img id="resultPhoto" alt="Aufgenommenes Fotobox-Foto">
+          <div class="result-photo-card">
+            <img id="resultPhoto" alt="Aufgenommenes Fotobox-Foto">
+            <div class="result-photo-caption">Chaos Crew</div>
+          </div>
         </div>
         <aside class="result-panel">
           <h2 class="result-title">Euer Foto ist fertig ✦</h2>
@@ -234,7 +239,7 @@
 
   <dialog id="settingsDialog">
     <form id="settingsForm" class="settings-form" method="dialog">
-      <div class="settings-head"><div><h2>Fotobox-Einstellungen</h2><div style="color:#888;font-size:13px;margin-top:-8px">Version 2.4 · Upload wie in der funktionierenden Originalfassung</div></div><button id="closeSettingsButton" class="close-btn" type="button">×</button></div>
+      <div class="settings-head"><div><h2>Fotobox-Einstellungen</h2><div style="color:#888;font-size:13px;margin-top:-8px">Version 2.5 · Upload unverändert, Anzeige angepasst</div></div><button id="closeSettingsButton" class="close-btn" type="button">×</button></div>
 
       <section class="settings-section">
         <h3>Ablauf</h3>
@@ -501,7 +506,7 @@
     const p=choosePrompt(); els.promptTitle.textContent=p.title; els.promptSub.textContent=p.sub; els.promptKicker.textContent='Chaos Crew';
     els.promptCard.style.animation='none'; void els.promptCard.offsetWidth; els.promptCard.style.animation=''; showScreen(els.promptScreen);
     playOptionalAudio(p.audio);
-    await wait(1750);
+    await wait(4000);
   }
   async function runCountdown(){
     const seconds=Number(settings.countdownSeconds)||5; els.cameraHint.classList.add('hidden');
